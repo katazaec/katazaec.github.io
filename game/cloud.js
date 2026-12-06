@@ -134,8 +134,47 @@
     var res = await ctx.client.from('saves').upsert(payload, { onConflict: 'uid' });
     if (res.error) throw res.error;
     await pushLeaderboard(save, ts);
+    try {
+      await pushProfile({
+        name: payload.name,
+        best_altitude: payload.best_altitude,
+        level: payload.level,
+        coins: payload.coins
+      });
+    } catch (e) {
+      console.warn('[cloud] не удалось обновить профиль:', e);
+    }
     writeMeta(ts);
     lastPushedJson = JSON.stringify(save);
+  }
+
+  async function pushProfile(p) {
+    if (!ctx) return;
+    var res = await ctx.client.from('profiles').upsert({
+      uid: ctx.uid,
+      name: p && p.name != null ? String(p.name).slice(0, 24) : nick(),
+      best_altitude: Number(p && p.best_altitude) || 0,
+      level: Number(p && p.level) || 1,
+      coins: Number(p && p.coins) || 0,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'uid' });
+    if (res.error) throw res.error;
+  }
+
+  async function syncProfileFromLocal() {
+    if (!ctx) return;
+    var save = getLocalSave();
+    if (!save) return;
+    try {
+      await pushProfile({
+        name: nick(),
+        best_altitude: Number(save.bestAltitude) || 0,
+        level: Number(save.level) || 1,
+        coins: Number(save.coins) || 0
+      });
+    } catch (e) {
+      console.warn('[cloud] профиль:', e);
+    }
   }
 
   async function pushLeaderboard(save, ts) {
@@ -331,7 +370,43 @@
       '.kotoz-acc-btns button{flex:1;padding:9px 12px;border:2px solid #6b3e26;border-radius:10px;cursor:pointer;background:#ffd36b;color:#462614;font-weight:700;}',
       '.kotoz-acc-btns button:last-child{background:#8fd3ff;}',
       '#kotoz-acc-signout{align-self:flex-start;padding:8px 14px;border:2px solid #6b3e26;border-radius:10px;cursor:pointer;background:#fff;color:#6b3e26;font-weight:700;margin-top:4px;}',
-      '.kotoz-acc-msg{margin-top:8px;min-height:16px;font-size:13px;line-height:1.3;}'
+      '.kotoz-acc-msg{margin-top:8px;min-height:16px;font-size:13px;line-height:1.3;}',
+      '.kotoz-lb-row{cursor:pointer;}',
+      '#kotoz-prof-overlay{position:fixed;inset:0;z-index:135;display:none;align-items:center;justify-content:center;',
+      'padding:12px;background:rgba(56,36,24,.6);backdrop-filter:blur(4px);}',
+      '#kotoz-prof-overlay.open{display:flex;}',
+      '.kotoz-prof-modal{width:min(560px,100%);max-height:90dvh;display:flex;flex-direction:column;',
+      'background:linear-gradient(180deg,#fffbf0,#ffefd2);border:4px solid #6b3e26;border-radius:22px;',
+      'box-shadow:0 18px 44px rgba(56,30,14,.45);overflow:hidden;color:#462614;font-family:sans-serif;}',
+      '.kotoz-prof-body{overflow-y:auto;padding:14px 16px;}',
+      '.kotoz-prof-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;}',
+      '.kotoz-prof-ava{width:52px;height:52px;border-radius:14px;background:linear-gradient(180deg,#ff9d6c,#ef6c46);',
+      'border:3px solid #6b3e26;color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;',
+      'justify-content:center;flex:0 0 auto;}',
+      '.kotoz-prof-nm{min-width:0;}',
+      '.kotoz-prof-name{font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.kotoz-prof-me{font-size:12px;color:#a06b46;font-weight:600;}',
+      '.kotoz-prof-rank{font-size:13px;color:#6b3e26;}',
+      '.kotoz-prof-joined{font-size:12px;color:#8a6a52;}',
+      '.kotoz-prof-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}',
+      '.kotoz-stat{background:rgba(107,62,38,.08);border:2px solid rgba(107,62,38,.25);border-radius:12px;',
+      'padding:8px 4px;text-align:center;}',
+      '.kotoz-stat-v{font-size:16px;font-weight:800;color:#6b3e26;}',
+      '.kotoz-stat-l{font-size:11px;color:#8a6a52;}',
+      '.kotoz-prof-acc{margin:0 0 12px;padding:9px 14px;border:2px solid #6b3e26;border-radius:10px;cursor:pointer;',
+      'background:#8fd3ff;color:#462614;font-weight:700;}',
+      '.kotoz-cm-form{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;}',
+      '.kotoz-cm-form textarea{min-height:64px;resize:vertical;padding:9px 11px;border:2px solid #6b3e26;',
+      'border-radius:10px;font-size:14px;color:#462614;background:#fff;font-family:inherit;}',
+      '.kotoz-cm-form button{align-self:flex-end;padding:8px 16px;border:2px solid #6b3e26;border-radius:10px;',
+      'cursor:pointer;background:#ffd36b;color:#462614;font-weight:700;}',
+      '.kotoz-cm{background:#fff;border:2px solid rgba(107,62,38,.22);border-radius:12px;padding:8px 10px;margin-bottom:8px;}',
+      '.kotoz-cm-top{display:flex;align-items:center;gap:8px;margin-bottom:4px;}',
+      '.kotoz-cm-author{font-weight:700;color:#6b3e26;font-size:13px;}',
+      '.kotoz-cm-date{font-size:11px;color:#a08a76;flex:1;}',
+      '.kotoz-cm-del{border:none;background:rgba(179,38,30,.12);color:#b3261e;width:22px;height:22px;',
+      'border-radius:6px;cursor:pointer;font-size:14px;line-height:1;}',
+      '.kotoz-cm-body{font-size:14px;color:#462614;white-space:pre-wrap;word-break:break-word;}'
     ].join('');
     var st = document.createElement('style');
     st.textContent = css;
@@ -354,7 +429,10 @@
     accBtn.type = 'button';
     accBtn.title = 'Вход / аккаунт';
     accBtn.textContent = '👤';
-    accBtn.addEventListener('click', openLeaderboard);
+    accBtn.addEventListener('click', function () {
+      if (ctx) openProfile(ctx.uid, nick());
+      else openLeaderboard();
+    });
 
     var overlay = document.createElement('div');
     overlay.id = 'kotoz-lb-overlay';
@@ -385,6 +463,25 @@
     document.body.appendChild(btn);
     document.body.appendChild(accBtn);
     document.body.appendChild(overlay);
+
+    var prof = document.createElement('div');
+    prof.id = 'kotoz-prof-overlay';
+    prof.innerHTML =
+      '<div class="kotoz-prof-modal" role="dialog" aria-modal="true" aria-label="Профиль">' +
+        '<div class="kotoz-lb-head"><h2 id="kotoz-prof-title">Профиль</h2>' +
+          '<button class="kotoz-lb-close" id="kotoz-prof-close" type="button" aria-label="Закрыть">×</button></div>' +
+        '<div class="kotoz-prof-body" id="kotoz-prof-body"></div>' +
+      '</div>';
+    document.body.appendChild(prof);
+    prof.querySelector('#kotoz-prof-close').addEventListener('click', closeProfile);
+    prof.addEventListener('click', function (e) { if (e.target === prof) closeProfile(); });
+
+    overlay.querySelector('#kotoz-lb-list').addEventListener('click', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('.kotoz-lb-row') : null;
+      if (!row) return;
+      var uid = row.getAttribute('data-uid');
+      if (uid) openProfile(uid, row.getAttribute('data-name'));
+    });
 
     overlay.querySelector('.kotoz-lb-close').addEventListener('click', closeLeaderboard);
     overlay.addEventListener('click', function (e) {
@@ -440,7 +537,8 @@
         var lvl = Number(data.level) || 1;
         var me = data.uid === ctx.uid ? ' me' : '';
         html +=
-          '<div class="kotoz-lb-row' + me + '">' +
+          '<div class="kotoz-lb-row' + me + '" data-uid="' + escapeHtml(String(data.uid || '')) +
+            '" data-name="' + escapeHtml(name) + '">' +
             '<span class="kotoz-lb-rank">' + (i + 1) + '</span>' +
             '<span class="kotoz-lb-name">' + escapeHtml(name) + '</span>' +
             '<span class="kotoz-lb-val">' + alt + ' м · ур.' + lvl + '</span>' +
@@ -457,6 +555,208 @@
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  // ---------- профили и комментарии ----------
+
+  var profUid = null;
+
+  function fmtDate(iso) {
+    try {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (e) { return ''; }
+  }
+
+  function openProfile(uid, name) {
+    if (!uid) return;
+    profUid = uid;
+    var overlay = document.getElementById('kotoz-prof-overlay');
+    var title = document.getElementById('kotoz-prof-title');
+    if (!overlay) return;
+    if (title) title.textContent = String(name || 'Профиль').slice(0, 24);
+    overlay.classList.add('open');
+    loadProfile(uid);
+  }
+
+  function closeProfile() {
+    var overlay = document.getElementById('kotoz-prof-overlay');
+    if (overlay) overlay.classList.remove('open');
+    profUid = null;
+  }
+
+  async function loadProfile(uid) {
+    var body = document.getElementById('kotoz-prof-body');
+    if (!body) return;
+    if (!ctx) {
+      body.innerHTML = '<div class="kotoz-lb-empty">Профили недоступны: нет связи с сервером</div>';
+      return;
+    }
+    body.innerHTML = '<div class="kotoz-lb-empty">Загрузка…</div>';
+    try {
+      var pr = await ctx.client
+        .from('profiles')
+        .select('name,best_altitude,level,coins,created_at')
+        .eq('uid', uid)
+        .maybeSingle();
+      var p = pr.data || null;
+      if (!p) {
+        var lr = await ctx.client
+          .from('leaderboard')
+          .select('name,best_altitude,level')
+          .eq('uid', uid)
+          .maybeSingle();
+        p = lr.data || {};
+      }
+      var alt = Number(p.best_altitude) || 0;
+
+      var rank = null;
+      var rc = await ctx.client
+        .from('leaderboard')
+        .select('uid', { count: 'exact', head: true })
+        .gt('best_altitude', alt);
+      if (!rc.error && typeof rc.count === 'number') rank = rc.count + 1;
+
+      var ccount = 0;
+      var cc = await ctx.client
+        .from('comments')
+        .select('id', { count: 'exact', head: true })
+        .eq('profile_uid', uid);
+      if (!cc.error && typeof cc.count === 'number') ccount = cc.count;
+
+      var cr = await ctx.client
+        .from('comments')
+        .select('id,author_uid,author_name,body,created_at')
+        .eq('profile_uid', uid)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      var comments = cr.data || [];
+
+      if (profUid !== uid) return;
+      renderProfile(uid, p, rank, ccount, comments);
+    } catch (e) {
+      console.warn('[cloud] профиль:', e);
+      body.innerHTML = '<div class="kotoz-lb-empty">Не удалось загрузить профиль</div>';
+    }
+  }
+
+  function statBox(v, label) {
+    return '<div class="kotoz-stat"><div class="kotoz-stat-v">' + escapeHtml(String(v)) +
+      '</div><div class="kotoz-stat-l">' + escapeHtml(label) + '</div></div>';
+  }
+
+  function renderProfile(uid, p, rank, ccount, comments) {
+    var body = document.getElementById('kotoz-prof-body');
+    if (!body) return;
+    var name = String((p && p.name) || 'Котозаяц').slice(0, 24);
+    var alt = Number(p && p.best_altitude) || 0;
+    var lvl = Number(p && p.level) || 1;
+    var coins = Number(p && p.coins) || 0;
+    var joined = p && p.created_at ? fmtDate(p.created_at) : '';
+    var isMe = !!(ctx && uid === ctx.uid);
+
+    var html = '';
+    html += '<div class="kotoz-prof-head">' +
+      '<div class="kotoz-prof-ava">' + escapeHtml(name.slice(0, 1).toUpperCase() || '?') + '</div>' +
+      '<div class="kotoz-prof-nm">' +
+        '<div class="kotoz-prof-name">' + escapeHtml(name) +
+          (isMe ? ' <span class="kotoz-prof-me">(ты)</span>' : '') + '</div>' +
+        (rank ? '<div class="kotoz-prof-rank">#' + rank + ' в топе</div>' : '') +
+        (joined ? '<div class="kotoz-prof-joined">с ' + escapeHtml(joined) + '</div>' : '') +
+      '</div></div>';
+
+    html += '<div class="kotoz-prof-stats">' +
+      statBox(alt + ' м', 'высота') +
+      statBox(lvl, 'уровень') +
+      statBox(coins, 'монеты') +
+      statBox(ccount, 'комменты') +
+      '</div>';
+
+    if (isMe && !isPermanent()) {
+      html += '<button class="kotoz-prof-acc" id="kotoz-prof-acc" type="button">Войти / привязать почту</button>';
+    }
+
+    if (ctx) {
+      html += '<div class="kotoz-cm-form">' +
+        '<textarea id="kotoz-cm-input" maxlength="500" placeholder="Оставить комментарий…"></textarea>' +
+        '<button id="kotoz-cm-send" type="button">Отправить</button>' +
+        '</div>';
+    }
+
+    html += '<div id="kotoz-cm-list">';
+    if (!comments.length) {
+      html += '<div class="kotoz-lb-empty">Комментов пока нет</div>';
+    }
+    for (var i = 0; i < comments.length; i++) {
+      var c = comments[i] || {};
+      var canDel = !!(ctx && c.author_uid === ctx.uid);
+      html += '<div class="kotoz-cm">' +
+        '<div class="kotoz-cm-top">' +
+          '<span class="kotoz-cm-author">' + escapeHtml(String(c.author_name || 'Котозаяц').slice(0, 24)) + '</span>' +
+          '<span class="kotoz-cm-date">' + escapeHtml(fmtDate(c.created_at)) + '</span>' +
+          (canDel ? '<button class="kotoz-cm-del" data-id="' + escapeHtml(String(c.id)) + '" type="button">×</button>' : '') +
+        '</div>' +
+        '<div class="kotoz-cm-body">' + escapeHtml(c.body) + '</div>' +
+      '</div>';
+    }
+    html += '</div>';
+
+    body.innerHTML = html;
+
+    var send = document.getElementById('kotoz-cm-send');
+    if (send) send.addEventListener('click', function () { postComment(uid); });
+
+    var accBtn2 = document.getElementById('kotoz-prof-acc');
+    if (accBtn2) accBtn2.addEventListener('click', function () {
+      closeProfile();
+      openLeaderboard();
+    });
+
+    var list = document.getElementById('kotoz-cm-list');
+    if (list) list.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains('kotoz-cm-del')) {
+        deleteComment(t.getAttribute('data-id'), uid);
+      }
+    });
+  }
+
+  async function postComment(uid) {
+    if (!ctx) return;
+    var ta = document.getElementById('kotoz-cm-input');
+    if (!ta) return;
+    var body = String(ta.value || '').trim();
+    if (!body) return;
+    if (body.length > 500) body = body.slice(0, 500);
+    ta.disabled = true;
+    try {
+      var res = await ctx.client.from('comments').insert({
+        profile_uid: uid,
+        author_uid: ctx.uid,
+        author_name: nick(),
+        body: body
+      });
+      if (res.error) throw res.error;
+      ta.value = '';
+      loadProfile(uid);
+    } catch (e) {
+      console.warn('[cloud] коммент:', e);
+      ta.disabled = false;
+    }
+  }
+
+  async function deleteComment(id, uid) {
+    if (!ctx || !id) return;
+    try {
+      var res = await ctx.client.from('comments').delete()
+        .eq('id', Number(id))
+        .eq('author_uid', ctx.uid);
+      if (res.error) throw res.error;
+      loadProfile(uid);
+    } catch (e) {
+      console.warn('[cloud] удалить коммент:', e);
+    }
   }
 
   // ---------- аккаунт по почте ----------
@@ -577,6 +877,7 @@
       ctx = await initSupabase();
       if (ctx) {
         await hydrate();
+        await syncProfileFromLocal();
       }
     } catch (e) {
       console.warn('[cloud] Supabase недоступен, играем локально:', e);
