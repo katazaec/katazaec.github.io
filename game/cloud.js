@@ -89,7 +89,7 @@
     if (!createClient) throw new Error('supabase-js не загрузился');
 
     var client = createClient(cfg.url, cfg.anonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
 
     var session = null;
@@ -103,9 +103,9 @@
       if (signRes.error) throw signRes.error;
       session = signRes.data ? signRes.data.session : null;
     }
-    if (!session || !session.user) throw new Error('нет анонимной сессии');
+    if (!session || !session.user) throw new Error('нет сессии');
 
-    return { client: client, uid: session.user.id };
+    return { client: client, uid: session.user.id, session: session };
   }
 
   async function fetchCloudSave() {
@@ -151,7 +151,8 @@
     if (res.error) throw res.error;
   }
 
-  async function hydrate() {
+  async function hydrate(opts) {
+    var preferCloud = !!(opts && opts.preferCloud);
     var cloud = null;
     try {
       cloud = await fetchCloudSave();
@@ -162,8 +163,16 @@
     var local = getLocalSave();
     var meta = readMeta();
 
+    if (cloud && cloud.name) {
+      try {
+        if (preferCloud || !window.localStorage.getItem(NICK_KEY)) {
+          window.localStorage.setItem(NICK_KEY, String(cloud.name).slice(0, 24));
+        }
+      } catch (e) {}
+    }
+
     if (cloud && cloud.save) {
-      if (!local) {
+      if (!local || preferCloud) {
         setLocalSave(cloud.save);
         writeMeta(cloud.updated_at ? Date.parse(cloud.updated_at) : 0);
         lastPushedJson = JSON.stringify(cloud.save);
@@ -254,6 +263,7 @@
     if (ctx) {
       startPolling();
       buildUI();
+      renderAccount();
     }
   }
 
@@ -308,7 +318,16 @@
       '.kotoz-lb-rank{width:30px;text-align:right;color:#a06b46;font-weight:700;}',
       '.kotoz-lb-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.kotoz-lb-val{font-variant-numeric:tabular-nums;color:#6b3e26;font-weight:700;}',
-      '.kotoz-lb-empty{padding:28px 16px;text-align:center;color:#8a6a52;}'
+      '.kotoz-lb-empty{padding:28px 16px;text-align:center;color:#8a6a52;}',
+      '.kotoz-acc{padding:10px 16px;border-bottom:2px solid rgba(107,62,38,.25);font-size:14px;}',
+      '.kotoz-acc-status{color:#6b3e26;margin-bottom:8px;line-height:1.3;}',
+      '.kotoz-acc-form{display:flex;flex-direction:column;gap:8px;}',
+      '.kotoz-acc-form input{padding:9px 11px;border:2px solid #6b3e26;border-radius:10px;font-size:15px;color:#462614;background:#fff;}',
+      '.kotoz-acc-btns{display:flex;gap:8px;}',
+      '.kotoz-acc-btns button{flex:1;padding:9px 12px;border:2px solid #6b3e26;border-radius:10px;cursor:pointer;background:#ffd36b;color:#462614;font-weight:700;}',
+      '.kotoz-acc-btns button:last-child{background:#8fd3ff;}',
+      '#kotoz-acc-signout{align-self:flex-start;padding:8px 14px;border:2px solid #6b3e26;border-radius:10px;cursor:pointer;background:#fff;color:#6b3e26;font-weight:700;margin-top:4px;}',
+      '.kotoz-acc-msg{margin-top:8px;min-height:16px;font-size:13px;line-height:1.3;}'
     ].join('');
     var st = document.createElement('style');
     st.textContent = css;
@@ -332,6 +351,19 @@
       '<div class="kotoz-lb-modal" role="dialog" aria-modal="true" aria-label="Таблица лидеров">' +
         '<div class="kotoz-lb-head"><h2>🏆 Таблица лидеров</h2>' +
           '<button class="kotoz-lb-close" type="button" aria-label="Закрыть">×</button></div>' +
+        '<div class="kotoz-acc">' +
+          '<div class="kotoz-acc-status" id="kotoz-acc-status">Гость</div>' +
+          '<div class="kotoz-acc-form" id="kotoz-acc-form">' +
+            '<input id="kotoz-acc-email" type="email" inputmode="email" autocomplete="email" placeholder="почта">' +
+            '<input id="kotoz-acc-pass" type="password" autocomplete="current-password" placeholder="пароль (мин. 6)">' +
+            '<div class="kotoz-acc-btns">' +
+              '<button id="kotoz-acc-signin" type="button">Войти</button>' +
+              '<button id="kotoz-acc-signup" type="button">Привязать</button>' +
+            '</div>' +
+          '</div>' +
+          '<button id="kotoz-acc-signout" type="button" style="display:none">Выйти</button>' +
+          '<div class="kotoz-acc-msg" id="kotoz-acc-msg"></div>' +
+        '</div>' +
         '<div class="kotoz-lb-nick">' +
           '<input id="kotoz-lb-nick-input" type="text" maxlength="24" placeholder="Твой ник">' +
           '<button id="kotoz-lb-nick-save" type="button">Сохранить</button>' +
@@ -354,6 +386,10 @@
       input.value = nick();
       loadLeaderboard();
     });
+
+    overlay.querySelector('#kotoz-acc-signin').addEventListener('click', doSignIn);
+    overlay.querySelector('#kotoz-acc-signup').addEventListener('click', doSignUp);
+    overlay.querySelector('#kotoz-acc-signout').addEventListener('click', doSignOut);
   }
 
   function openLeaderboard() {
@@ -409,6 +445,116 @@
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  // ---------- аккаунт по почте ----------
+
+  function isPermanent() {
+    return !!(ctx && ctx.session && ctx.session.user && !ctx.session.user.is_anonymous);
+  }
+
+  function userEmail() {
+    return ctx && ctx.session && ctx.session.user ? (ctx.session.user.email || '') : '';
+  }
+
+  function authMsg(text, isErr) {
+    var el = document.getElementById('kotoz-acc-msg');
+    if (!el) return;
+    el.textContent = text || '';
+    el.style.color = isErr ? '#b3261e' : '#3d6b2e';
+  }
+
+  function authErrorText(e) {
+    var m = (e && e.message) || String(e || '');
+    if (/Invalid login credentials/i.test(m)) return 'Неверная почта или пароль';
+    if (/already registered|already been registered/i.test(m)) return 'Такая почта уже есть — жми «Войти»';
+    if (/at least 6 characters/i.test(m)) return 'Пароль минимум 6 символов';
+    if (/valid email/i.test(m)) return 'Введи корректную почту';
+    if (/Email not confirmed/i.test(m)) return 'Почта не подтверждена — проверь письмо';
+    if (/Anonymous sign-ins are disabled/i.test(m)) return 'Анонимный вход выключен в Supabase';
+    return m || 'Ошибка';
+  }
+
+  async function adoptSession(session) {
+    if (!session || !session.user || !ctx) return;
+    var prevUid = ctx.uid;
+    ctx.session = session;
+    ctx.uid = session.user.id;
+    if (session.user.id !== prevUid) {
+      lastPushedJson = '';
+      await hydrate({ preferCloud: true });
+    }
+    renderAccount();
+    loadLeaderboard();
+  }
+
+  async function doSignIn() {
+    if (!ctx) return;
+    var email = (document.getElementById('kotoz-acc-email').value || '').trim();
+    var pass = document.getElementById('kotoz-acc-pass').value || '';
+    if (!email || !pass) { authMsg('Введи почту и пароль', true); return; }
+    authMsg('Вхожу…');
+    try {
+      var r = await ctx.client.auth.signInWithPassword({ email: email, password: pass });
+      if (r.error) throw r.error;
+      await adoptSession(r.data && r.data.session);
+      authMsg('Готово, ты в аккаунте');
+      document.getElementById('kotoz-acc-pass').value = '';
+    } catch (e) {
+      authMsg(authErrorText(e), true);
+    }
+  }
+
+  async function doSignUp() {
+    if (!ctx) return;
+    if (isPermanent()) { authMsg('Ты уже в аккаунте', true); return; }
+    var email = (document.getElementById('kotoz-acc-email').value || '').trim();
+    var pass = document.getElementById('kotoz-acc-pass').value || '';
+    if (!email || !pass) { authMsg('Введи почту и пароль', true); return; }
+    authMsg('Привязываю…');
+    var redirect = window.location.origin + window.location.pathname;
+    try {
+      var r = await ctx.client.auth.updateUser(
+        { email: email, password: pass },
+        { emailRedirectTo: redirect }
+      );
+      if (r.error) throw r.error;
+      var s = await ctx.client.auth.getSession();
+      await adoptSession(s && s.data ? s.data.session : null);
+      var u = r.data && r.data.user;
+      if (u && !u.email_confirmed_at) authMsg('Проверь почту и подтверди адрес', false);
+      else authMsg('Аккаунт привязан, прогресс в облаке', false);
+      document.getElementById('kotoz-acc-pass').value = '';
+    } catch (e) {
+      authMsg(authErrorText(e), true);
+    }
+  }
+
+  async function doSignOut() {
+    if (!ctx) return;
+    try { await ctx.client.auth.signOut(); } catch (e) {}
+    try {
+      window.localStorage.removeItem(containerKey());
+      window.localStorage.removeItem(SAVE_KEY);
+      window.localStorage.removeItem(META_KEY);
+    } catch (e) {}
+    window.location.reload();
+  }
+
+  function renderAccount() {
+    var status = document.getElementById('kotoz-acc-status');
+    var form = document.getElementById('kotoz-acc-form');
+    var out = document.getElementById('kotoz-acc-signout');
+    if (!status || !form || !out) return;
+    if (isPermanent()) {
+      status.textContent = 'Аккаунт: ' + userEmail() + ' — прогресс в облаке';
+      form.style.display = 'none';
+      out.style.display = '';
+    } else {
+      status.textContent = 'Гость — прогресс только в этом браузере. Привяжи почту, чтобы не потерять.';
+      form.style.display = '';
+      out.style.display = 'none';
+    }
   }
 
   // ---------- старт ----------
