@@ -1,14 +1,14 @@
-// Kotoz Cloud: анонимный вход Firebase + облачный сейв + таблица лидеров.
+// Kotoz Cloud (Supabase): анонимный вход + облачный сейв + таблица лидеров.
 // Грузит игру после того, как облачный сейв подтянут, чтобы прогресс не потерялся.
 (function () {
   'use strict';
 
-  var FB_VERSION = '10.12.2';
   var SAVE_KEY = 'catbunny_save_v1';
   var META_KEY = 'kotoz_cloud_meta_v1';
   var NICK_KEY = 'kotoz_nick_v1';
+  var SB_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-  var ctx = null;            // { db, uid, fb }
+  var ctx = null;            // { client, uid }
   var lastPushedJson = '';
   var syncTimer = null;
   var pollTimer = null;
@@ -49,7 +49,6 @@
     var c = readContainer();
     c[SAVE_KEY] = save;
     writeJson(containerKey(), c);
-    // на случай, если игра прочитает напрямую
     writeJson(SAVE_KEY, save);
   }
 
@@ -75,49 +74,65 @@
     try { window.localStorage.setItem(NICK_KEY, clean); } catch (e) {}
     if (ctx) {
       var s = getLocalSave() || {};
-      pushLeaderboard(s).catch(function () {});
+      pushLeaderboard(s, Date.now()).catch(function () {});
     }
   }
 
-  // ---------- Firebase ----------
+  // ---------- Supabase ----------
 
-  async function initFirebase() {
-    var cfg = window.KOTOZ_FIREBASE_CONFIG || {};
-    if (!cfg.apiKey || !cfg.projectId) return null;
+  async function initSupabase() {
+    var cfg = window.KOTOZ_SUPABASE || {};
+    if (!cfg.url || !cfg.anonKey) return null;
 
-    var appMod = await import('https://www.gstatic.com/firebasejs/' + FB_VERSION + '/firebase-app.js');
-    var authMod = await import('https://www.gstatic.com/firebasejs/' + FB_VERSION + '/firebase-auth.js');
-    var fsMod = await import('https://www.gstatic.com/firebasejs/' + FB_VERSION + '/firebase-firestore.js');
+    var mod = await import(SB_CDN);
+    var createClient = mod.createClient || (mod.default && mod.default.createClient);
+    if (!createClient) throw new Error('supabase-js не загрузился');
 
-    var app = appMod.initializeApp(cfg);
-    var auth = authMod.getAuth(app);
-    var db = fsMod.getFirestore(app);
+    var client = createClient(cfg.url, cfg.anonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+    });
 
-    var cred = await authMod.signInAnonymously(auth);
-    return { db: db, uid: cred.user.uid, fb: { authMod: authMod, fsMod: fsMod } };
-  }
+    var session = null;
+    try {
+      var res = await client.auth.getSession();
+      session = res && res.data ? res.data.session : null;
+    } catch (e) {}
 
-  function docRef(path, uid) {
-    return ctx.fb.fsMod.doc(ctx.db, path, uid);
+    if (!session) {
+      var signRes = await client.auth.signInAnonymously();
+      if (signRes.error) throw signRes.error;
+      session = signRes.data ? signRes.data.session : null;
+    }
+    if (!session || !session.user) throw new Error('нет анонимной сессии');
+
+    return { client: client, uid: session.user.id };
   }
 
   async function fetchCloudSave() {
-    var snap = await ctx.fb.fsMod.getDoc(docRef('saves', ctx.uid));
-    return snap.exists() ? snap.data() : null;
+    var res = await ctx.client
+      .from('saves')
+      .select('save,best_altitude,level,coins,name,updated_at')
+      .eq('uid', ctx.uid)
+      .maybeSingle();
+    if (res.error) throw res.error;
+    return res.data || null;
   }
 
   async function pushSave(save) {
     if (!ctx || !save) return;
+    var nowIso = new Date().toISOString();
     var ts = Date.now();
     var payload = {
+      uid: ctx.uid,
       save: save,
-      bestAltitude: Number(save.bestAltitude) || 0,
+      best_altitude: Number(save.bestAltitude) || 0,
       level: Number(save.level) || 1,
       coins: Number(save.coins) || 0,
       name: nick(),
-      updatedAt: ts
+      updated_at: nowIso
     };
-    await ctx.fb.fsMod.setDoc(docRef('saves', ctx.uid), payload, { merge: true });
+    var res = await ctx.client.from('saves').upsert(payload, { onConflict: 'uid' });
+    if (res.error) throw res.error;
     await pushLeaderboard(save, ts);
     writeMeta(ts);
     lastPushedJson = JSON.stringify(save);
@@ -126,12 +141,14 @@
   async function pushLeaderboard(save, ts) {
     if (!ctx) return;
     var payload = {
+      uid: ctx.uid,
       name: nick(),
-      bestAltitude: Number(save && save.bestAltitude) || 0,
+      best_altitude: Number(save && save.bestAltitude) || 0,
       level: Number(save && save.level) || 1,
-      updatedAt: ts || Date.now()
+      updated_at: new Date(ts || Date.now()).toISOString()
     };
-    await ctx.fb.fsMod.setDoc(docRef('leaderboard', ctx.uid), payload, { merge: true });
+    var res = await ctx.client.from('leaderboard').upsert(payload, { onConflict: 'uid' });
+    if (res.error) throw res.error;
   }
 
   async function hydrate() {
@@ -148,17 +165,15 @@
     if (cloud && cloud.save) {
       if (!local) {
         setLocalSave(cloud.save);
-        writeMeta(cloud.updatedAt || 0);
+        writeMeta(cloud.updated_at ? Date.parse(cloud.updated_at) : 0);
         lastPushedJson = JSON.stringify(cloud.save);
       } else {
-        var cloudTs = Number(cloud.updatedAt) || 0;
+        var cloudTs = cloud.updated_at ? Date.parse(cloud.updated_at) : 0;
         if (cloudTs > Number(meta.updatedAt || 0)) {
-          // облако новее — забираем его
           setLocalSave(cloud.save);
           writeMeta(cloudTs);
           lastPushedJson = JSON.stringify(cloud.save);
         } else {
-          // локальный прогресс новее — заливаем
           await pushSave(local);
         }
       }
@@ -358,33 +373,31 @@
     if (!list || !ctx) return;
     list.innerHTML = '<div class="kotoz-lb-empty">Загрузка…</div>';
     try {
-      var fs = ctx.fb.fsMod;
-      var q = fs.query(
-        fs.collection(ctx.db, 'leaderboard'),
-        fs.orderBy('bestAltitude', 'desc'),
-        fs.limit(50)
-      );
-      var snap = await fs.getDocs(q);
-      if (snap.empty) {
+      var res = await ctx.client
+        .from('leaderboard')
+        .select('uid,name,best_altitude,level')
+        .order('best_altitude', { ascending: false })
+        .limit(50);
+      if (res.error) throw res.error;
+      var rows = res.data || [];
+      if (!rows.length) {
         list.innerHTML = '<div class="kotoz-lb-empty">Пока никого. Стань первым!</div>';
         return;
       }
       var html = '';
-      var i = 0;
-      snap.forEach(function (d) {
-        i += 1;
-        var data = d.data() || {};
+      for (var i = 0; i < rows.length; i++) {
+        var data = rows[i] || {};
         var name = String(data.name || 'Котозаяц').slice(0, 24);
-        var alt = Number(data.bestAltitude) || 0;
+        var alt = Number(data.best_altitude) || 0;
         var lvl = Number(data.level) || 1;
-        var me = d.id === ctx.uid ? ' me' : '';
+        var me = data.uid === ctx.uid ? ' me' : '';
         html +=
           '<div class="kotoz-lb-row' + me + '">' +
-            '<span class="kotoz-lb-rank">' + i + '</span>' +
+            '<span class="kotoz-lb-rank">' + (i + 1) + '</span>' +
             '<span class="kotoz-lb-name">' + escapeHtml(name) + '</span>' +
             '<span class="kotoz-lb-val">' + alt + ' м · ур.' + lvl + '</span>' +
           '</div>';
-      });
+      }
       list.innerHTML = html;
     } catch (e) {
       console.warn('[cloud] лидерборд:', e);
@@ -403,12 +416,12 @@
   (async function start() {
     showLoader();
     try {
-      ctx = await initFirebase();
+      ctx = await initSupabase();
       if (ctx) {
         await hydrate();
       }
     } catch (e) {
-      console.warn('[cloud] Firebase недоступен, играем локально:', e);
+      console.warn('[cloud] Supabase недоступен, играем локально:', e);
       ctx = null;
     }
     installHook();

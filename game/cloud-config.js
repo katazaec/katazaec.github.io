@@ -1,11 +1,7 @@
-// Firebase-конфиг проекта. Заполни значениями из Firebase Console:
-// Project settings -> General -> Your apps -> SDK setup and configuration -> Config.
-// Пока apiKey/projectId пустые — игра работает как раньше, без облака.
-window.KOTOZ_FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+// Конфиг Supabase. Возьми значения в Supabase Dashboard:
+// Project Settings -> API -> Project URL и anon public key.
+// Пока url/anonKey пустые — игра работает локально, без облака и без ошибок.
+window.KOTOZ_SUPABASE = {
+  url: "",
+  anonKey: ""
 };
