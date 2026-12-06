@@ -406,7 +406,8 @@
       '.kotoz-cm-date{font-size:11px;color:#a08a76;flex:1;}',
       '.kotoz-cm-del{border:none;background:rgba(179,38,30,.12);color:#b3261e;width:22px;height:22px;',
       'border-radius:6px;cursor:pointer;font-size:14px;line-height:1;}',
-      '.kotoz-cm-body{font-size:14px;color:#462614;white-space:pre-wrap;word-break:break-word;}'
+      '.kotoz-cm-body{font-size:14px;color:#462614;white-space:pre-wrap;word-break:break-word;}',
+      '.kotoz-cm-msg{min-height:16px;font-size:12px;line-height:1.3;color:#b3261e;margin-bottom:8px;}'
     ].join('');
     var st = document.createElement('style');
     st.textContent = css;
@@ -600,6 +601,10 @@
         .select('name,best_altitude,level,coins,created_at')
         .eq('uid', uid)
         .maybeSingle();
+      if (pr.error && String(pr.error.message || '').indexOf('Could not find the table') !== -1) {
+        body.innerHTML = '<div class="kotoz-lb-empty">Профили ещё не включены. Выполни SQL из инструкции в Supabase → SQL Editor.</div>';
+        return;
+      }
       var p = pr.data || null;
       if (!p) {
         var lr = await ctx.client
@@ -681,7 +686,8 @@
       html += '<div class="kotoz-cm-form">' +
         '<textarea id="kotoz-cm-input" maxlength="500" placeholder="Оставить комментарий…"></textarea>' +
         '<button id="kotoz-cm-send" type="button">Отправить</button>' +
-        '</div>';
+        '</div>' +
+        '<div class="kotoz-cm-msg" id="kotoz-cm-msg"></div>';
     }
 
     html += '<div id="kotoz-cm-list">';
@@ -727,6 +733,8 @@
     var ta = document.getElementById('kotoz-cm-input');
     if (!ta) return;
     var body = String(ta.value || '').trim();
+    var msg = document.getElementById('kotoz-cm-msg');
+    if (msg) msg.textContent = '';
     if (!body) return;
     if (body.length > 500) body = body.slice(0, 500);
     ta.disabled = true;
@@ -743,6 +751,11 @@
     } catch (e) {
       console.warn('[cloud] коммент:', e);
       ta.disabled = false;
+      var em = (e && e.message) ? e.message : 'ошибка';
+      if (String(em).indexOf('Could not find the table') !== -1) {
+        em = 'таблица комментариев не создана — выполни SQL в Supabase';
+      }
+      if (msg) msg.textContent = 'Не отправилось: ' + em;
     }
   }
 
