@@ -295,6 +295,10 @@
       'border:2px solid #6b3e26;background:linear-gradient(180deg,#ff9d6c,#ef6c46);color:#fff;font-size:20px;',
       'cursor:pointer;box-shadow:0 6px 16px rgba(56,30,14,.35);display:flex;align-items:center;justify-content:center;}',
       '#kotoz-lb-btn:active{transform:scale(.95);}',
+      '#kotoz-acc-btn{position:fixed;top:62px;right:10px;z-index:120;width:44px;height:44px;border-radius:12px;',
+      'border:2px solid #6b3e26;background:linear-gradient(180deg,#8fd3ff,#5aa9e6);color:#fff;font-size:20px;',
+      'cursor:pointer;box-shadow:0 6px 16px rgba(56,30,14,.35);display:flex;align-items:center;justify-content:center;}',
+      '#kotoz-acc-btn:active{transform:scale(.95);}',
       '#kotoz-lb-overlay{position:fixed;inset:0;z-index:130;display:none;align-items:center;justify-content:center;',
       'padding:12px;background:rgba(56,36,24,.6);backdrop-filter:blur(4px);}',
       '#kotoz-lb-overlay.open{display:flex;}',
@@ -345,6 +349,13 @@
     btn.textContent = '🏆';
     btn.addEventListener('click', openLeaderboard);
 
+    var accBtn = document.createElement('button');
+    accBtn.id = 'kotoz-acc-btn';
+    accBtn.type = 'button';
+    accBtn.title = 'Вход / аккаунт';
+    accBtn.textContent = '👤';
+    accBtn.addEventListener('click', openLeaderboard);
+
     var overlay = document.createElement('div');
     overlay.id = 'kotoz-lb-overlay';
     overlay.innerHTML =
@@ -372,6 +383,7 @@
       '</div>';
 
     document.body.appendChild(btn);
+    document.body.appendChild(accBtn);
     document.body.appendChild(overlay);
 
     overlay.querySelector('.kotoz-lb-close').addEventListener('click', closeLeaderboard);
