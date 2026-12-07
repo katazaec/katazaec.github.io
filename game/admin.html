@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Админ · Котозаяц</title>
+<style>
+  :root {
+    --bg: #10131a;
+    --panel: #171c26;
+    --panel2: #1e2532;
+    --line: #2a3446;
+    --text: #e8edf5;
+    --muted: #8c99ad;
+    --accent: #5cc8ff;
+    --ok: #47d18a;
+    --danger: #ff6b78;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+  button {
+    font: inherit;
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 13px;
+    cursor: pointer;
+  }
+  button:active { transform: translateY(1px); }
+  button.danger { border-color: #5a2630; color: var(--danger); background: #241820; }
+  button.ghost { background: transparent; }
+  input, select, textarea {
+    width: 100%;
+    font: inherit;
+    background: #0d1017;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+
+  /* gate */
+  #gate {
+    display: none;
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: radial-gradient(120% 90% at 50% 0%, #1a2436 0%, #0b0e14 70%);
+  }
+  #gate .card-gate {
+    width: 100%;
+    max-width: 380px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 22px;
+  }
+  #gate h1 { margin: 0 0 4px; font-size: 19px; }
+  #gate p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+  #gate form { display: flex; flex-direction: column; gap: 10px; }
+  #gate-msg { min-height: 18px; font-size: 13px; color: var(--muted); }
+
+  /* app */
+  #app { display: none; padding-bottom: 40px; }
+  header {
+    position: sticky; top: 0; z-index: 5;
+    background: rgba(16, 19, 26, .94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 14px 0;
+  }
+  .hrow { display: flex; align-items: center; gap: 10px; }
+  .hrow h1 { margin: 0; font-size: 16px; flex: 1; }
+  .hrow h1 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  #counts { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+  #counts b { color: var(--text); }
+  nav {
+    display: flex; gap: 6px; overflow-x: auto;
+    padding: 10px 0 0; margin: 0 -14px; padding-left: 14px; padding-right: 14px;
+    scrollbar-width: none;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  .tab {
+    white-space: nowrap; padding: 8px 14px; border-radius: 999px 999px 0 0;
+    border: 1px solid transparent; border-bottom: none; background: transparent;
+    color: var(--muted);
+  }
+  .tab.active {
+    background: var(--panel); color: var(--text);
+    border-color: var(--line);
+  }
+  #panel { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .bar .muted { margin-left: auto; font-size: 12px; }
+  .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
+  .empty.err { color: var(--danger); }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .row {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 11px 12px;
+  }
+  label.row { cursor: pointer; }
+  .row .main { flex: 1; min-width: 0; }
+  .row .top { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+  .row .body { margin-top: 5px; white-space: pre-wrap; word-break: break-word; }
+  .rank { color: var(--muted); font-weight: 700; min-width: 32px; }
+  .acts { display: flex; flex-direction: column; gap: 6px; }
+  .acts button { padding: 6px 10px; font-size: 13px; }
+  input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--accent); }
+  .tag {
+    font-size: 11px; padding: 1px 7px; border-radius: 999px;
+    background: #223049; color: #a9c7ff; border: 1px solid #2f4468;
+  }
+  .tag.hide { background: #3a2430; color: #ffb3bd; border-color: #5a2630; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .card .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat {
+    background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px; text-align: center;
+  }
+  .stat .val { font-size: 20px; font-weight: 700; }
+  .stat .lbl2 { font-size: 11px; color: var(--muted); }
+  pre {
+    background: #0d1017; border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px; overflow-x: auto; font-size: 13px; margin: 0;
+  }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 14px);
+    background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 16px; font-size: 14px; opacity: 0;
+    transition: opacity .2s, transform .2s; z-index: 50; max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.bad { border-color: #5a2630; color: #ffb3bd; }
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="card-gate">
+    <h1>Админ-панель</h1>
+    <p>Котозаяц · управление комментариями и статистикой</p>
+    <form id="gate-form">
+      <input id="gate-pw" type="password" placeholder="Пароль" autocomplete="current-password">
+      <button id="gate-btn" type="submit">Войти</button>
+      <div id="gate-msg"></div>
+    </form>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <div class="hrow">
+      <h1>Котозаяц <small>админ</small></h1>
+      <button id="logout" class="ghost">Выйти</button>
+    </div>
+    <div id="counts"></div>
+    <nav>
+      <button class="tab active" data-tab="comments">Комменты</button>
+      <button class="tab" data-tab="visits">Визиты</button>
+      <button class="tab" data-tab="leaderboard">Лидерборд</button>
+      <button class="tab" data-tab="profiles">Профили</button>
+      <button class="tab" data-tab="tools">Инструменты</button>
+    </nav>
+  </header>
+  <main id="panel"></main>
+</div>
+
+<script src="cloud-config.js?v=20261206e"></script>
+<script src="admin.js?v=20261206e"></script>
+</body>
+</html>
