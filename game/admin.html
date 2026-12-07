@@ -147,6 +147,13 @@
     padding: 10px; overflow-x: auto; font-size: 13px; margin: 0;
   }
 
+  .thumb {
+    width: 64px; height: 64px; border-radius: 10px; overflow: hidden;
+    flex: none; background: #0d1017; border: 1px solid var(--line);
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .preview { max-width: 100%; border-radius: 12px; margin-top: 6px; display: block; }
+
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 14px);
     background: var(--panel2); color: var(--text);
@@ -184,13 +191,14 @@
       <button class="tab" data-tab="visits">Визиты</button>
       <button class="tab" data-tab="leaderboard">Лидерборд</button>
       <button class="tab" data-tab="profiles">Профили</button>
+      <button class="tab" data-tab="daily">Ежедневки</button>
       <button class="tab" data-tab="tools">Инструменты</button>
     </nav>
   </header>
   <main id="panel"></main>
 </div>
 
-<script src="cloud-config.js?v=20261206e"></script>
-<script src="admin.js?v=20261206e"></script>
+<script src="cloud-config.js?v=20261207a"></script>
+<script src="admin.js?v=20261207a"></script>
 </body>
 </html>
