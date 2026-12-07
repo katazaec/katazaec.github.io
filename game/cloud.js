@@ -1,4 +1,4 @@
-// Kotoz Cloud (Supabase): анонимный вход + облачный сейв + таблица лидеров.
+// Kotoz Cloud (Supabase): регистрация по почте + облачный сейв + лидерборд + журнал входов.
 // Грузит игру после того, как облачный сейв подтянут, чтобы прогресс не потерялся.
 (function () {
   'use strict';
@@ -6,6 +6,8 @@
   var SAVE_KEY = 'catbunny_save_v1';
   var META_KEY = 'kotoz_cloud_meta_v1';
   var NICK_KEY = 'kotoz_nick_v1';
+  var VISIT_TS_KEY = 'kotoz_visit_ts_v1';
+  var VISIT_EVERY_MS = 30 * 60 * 1000;
   var SB_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
   var ctx = null;            // { client, uid }
@@ -72,7 +74,7 @@
   function saveNick(n) {
     var clean = String(n || '').trim().slice(0, 24);
     try { window.localStorage.setItem(NICK_KEY, clean); } catch (e) {}
-    if (ctx) {
+    if (ctx && ctx.uid) {
       var s = getLocalSave() || {};
       pushLeaderboard(s, Date.now()).catch(function () {});
     }
@@ -98,14 +100,17 @@
       session = res && res.data ? res.data.session : null;
     } catch (e) {}
 
-    if (!session) {
-      var signRes = await client.auth.signInAnonymously();
-      if (signRes.error) throw signRes.error;
-      session = signRes.data ? signRes.data.session : null;
+    // анонимный вход убран: облако требует регистрацию
+    if (session && session.user && session.user.is_anonymous) {
+      try { await client.auth.signOut(); } catch (e) {}
+      session = null;
     }
-    if (!session || !session.user) throw new Error('нет сессии');
 
-    return { client: client, uid: session.user.id, session: session };
+    return {
+      client: client,
+      uid: session && session.user ? session.user.id : null,
+      session: session || null
+    };
   }
 
   async function fetchCloudSave() {
@@ -119,7 +124,7 @@
   }
 
   async function pushSave(save) {
-    if (!ctx || !save) return;
+    if (!ctx || !ctx.uid || !save) return;
     var nowIso = new Date().toISOString();
     var ts = Date.now();
     var payload = {
@@ -149,7 +154,7 @@
   }
 
   async function pushProfile(p) {
-    if (!ctx) return;
+    if (!ctx || !ctx.uid) return;
     var res = await ctx.client.from('profiles').upsert({
       uid: ctx.uid,
       name: p && p.name != null ? String(p.name).slice(0, 24) : nick(),
@@ -162,7 +167,7 @@
   }
 
   async function syncProfileFromLocal() {
-    if (!ctx) return;
+    if (!ctx || !ctx.uid) return;
     var save = getLocalSave();
     if (!save) return;
     try {
@@ -178,7 +183,7 @@
   }
 
   async function pushLeaderboard(save, ts) {
-    if (!ctx) return;
+    if (!ctx || !ctx.uid) return;
     var payload = {
       uid: ctx.uid,
       name: nick(),
@@ -190,7 +195,35 @@
     if (res.error) throw res.error;
   }
 
+  function shouldLogVisit() {
+    try {
+      var last = Number(window.localStorage.getItem(VISIT_TS_KEY) || 0);
+      if (Date.now() - last > VISIT_EVERY_MS) {
+        window.localStorage.setItem(VISIT_TS_KEY, String(Date.now()));
+        return true;
+      }
+    } catch (e) {
+      return true;
+    }
+    return false;
+  }
+
+  async function logVisit(event) {
+    if (!ctx || !ctx.uid) return;
+    try {
+      await ctx.client.from('visits').insert({
+        uid: ctx.uid,
+        name: nick(),
+        email: userEmail(),
+        event: event || 'login'
+      });
+    } catch (e) {
+      console.warn('[cloud] журнал входов:', e);
+    }
+  }
+
   async function hydrate(opts) {
+    if (!ctx || !ctx.uid) return;
     var preferCloud = !!(opts && opts.preferCloud);
     var cloud = null;
     try {
@@ -233,7 +266,7 @@
   // ---------- синхронизация изменений ----------
 
   function scheduleSync() {
-    if (!ctx) return;
+    if (!ctx || !ctx.uid) return;
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(function () {
       syncTimer = null;
@@ -265,7 +298,7 @@
   function startPolling() {
     if (pollTimer) return;
     pollTimer = setInterval(function () {
-      if (!ctx) return;
+      if (!ctx || !ctx.uid) return;
       var st = window.game && window.game.state;
       if (st && typeof st.bestAltitude === 'number') {
         var save = getLocalSave();
@@ -300,7 +333,7 @@
     }
     hideLoader();
     if (ctx) {
-      startPolling();
+      if (ctx.uid) startPolling();
       buildUI();
       renderAccount();
     }
@@ -338,6 +371,15 @@
       'border:2px solid #6b3e26;background:linear-gradient(180deg,#8fd3ff,#5aa9e6);color:#fff;font-size:20px;',
       'cursor:pointer;box-shadow:0 6px 16px rgba(56,30,14,.35);display:flex;align-items:center;justify-content:center;}',
       '#kotoz-acc-btn:active{transform:scale(.95);}',
+      '#kotoz-stat-btn{position:fixed;top:114px;right:10px;z-index:120;width:44px;height:44px;border-radius:12px;',
+      'border:2px solid #6b3e26;background:linear-gradient(180deg,#ffd36b,#e0a93a);color:#462614;font-size:20px;',
+      'cursor:pointer;box-shadow:0 6px 16px rgba(56,30,14,.35);display:flex;align-items:center;justify-content:center;}',
+      '#kotoz-stat-btn:active{transform:scale(.95);}',
+      '#kotoz-stat-overlay{position:fixed;inset:0;z-index:136;display:none;align-items:center;justify-content:center;',
+      'padding:12px;background:rgba(56,36,24,.6);backdrop-filter:blur(4px);}',
+      '#kotoz-stat-overlay.open{display:flex;}',
+      '.kotoz-stat-ev{font-size:12px;color:#a06b46;font-weight:700;flex:0 0 auto;}',
+      '.kotoz-stat-time{font-size:12px;color:#8a6a52;white-space:nowrap;flex:0 0 auto;}',
       '#kotoz-lb-overlay{position:fixed;inset:0;z-index:130;display:none;align-items:center;justify-content:center;',
       'padding:12px;background:rgba(56,36,24,.6);backdrop-filter:blur(4px);}',
       '#kotoz-lb-overlay.open{display:flex;}',
@@ -431,9 +473,16 @@
     accBtn.title = 'Вход / аккаунт';
     accBtn.textContent = '👤';
     accBtn.addEventListener('click', function () {
-      if (ctx) openProfile(ctx.uid, nick());
+      if (ctx && ctx.uid) openProfile(ctx.uid, nick());
       else openLeaderboard();
     });
+
+    var statBtn = document.createElement('button');
+    statBtn.id = 'kotoz-stat-btn';
+    statBtn.type = 'button';
+    statBtn.title = 'Кто заходил';
+    statBtn.textContent = '📊';
+    statBtn.addEventListener('click', openStats);
 
     var overlay = document.createElement('div');
     overlay.id = 'kotoz-lb-overlay';
@@ -448,7 +497,7 @@
             '<input id="kotoz-acc-pass" type="password" autocomplete="current-password" placeholder="пароль (мин. 6)">' +
             '<div class="kotoz-acc-btns">' +
               '<button id="kotoz-acc-signin" type="button">Войти</button>' +
-              '<button id="kotoz-acc-signup" type="button">Привязать</button>' +
+              '<button id="kotoz-acc-signup" type="button">Регистрация</button>' +
             '</div>' +
           '</div>' +
           '<button id="kotoz-acc-signout" type="button" style="display:none">Выйти</button>' +
@@ -463,6 +512,7 @@
 
     document.body.appendChild(btn);
     document.body.appendChild(accBtn);
+    document.body.appendChild(statBtn);
     document.body.appendChild(overlay);
 
     var prof = document.createElement('div');
@@ -476,6 +526,18 @@
     document.body.appendChild(prof);
     prof.querySelector('#kotoz-prof-close').addEventListener('click', closeProfile);
     prof.addEventListener('click', function (e) { if (e.target === prof) closeProfile(); });
+
+    var stOverlay = document.createElement('div');
+    stOverlay.id = 'kotoz-stat-overlay';
+    stOverlay.innerHTML =
+      '<div class="kotoz-lb-modal" role="dialog" aria-modal="true" aria-label="Статистика">' +
+        '<div class="kotoz-lb-head"><h2>📊 Кто заходил</h2>' +
+          '<button class="kotoz-lb-close" id="kotoz-stat-close" type="button" aria-label="Закрыть">×</button></div>' +
+        '<div class="kotoz-lb-list" id="kotoz-stat-list"><div class="kotoz-lb-empty">Загрузка…</div></div>' +
+      '</div>';
+    document.body.appendChild(stOverlay);
+    stOverlay.querySelector('#kotoz-stat-close').addEventListener('click', closeStats);
+    stOverlay.addEventListener('click', function (e) { if (e.target === stOverlay) closeStats(); });
 
     overlay.querySelector('#kotoz-lb-list').addEventListener('click', function (e) {
       var row = e.target && e.target.closest ? e.target.closest('.kotoz-lb-row') : null;
@@ -556,6 +618,84 @@
     return String(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  // ---------- статистика входов ----------
+
+  function eventLabel(ev) {
+    if (ev === 'signup') return 'регистрация';
+    if (ev === 'visit') return 'визит';
+    return 'вход';
+  }
+
+  function fmtDateTime(iso) {
+    try {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString('ru-RU', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    } catch (e) { return ''; }
+  }
+
+  function openStats() {
+    var overlay = document.getElementById('kotoz-stat-overlay');
+    if (!overlay) return;
+    overlay.classList.add('open');
+    loadStats();
+  }
+
+  function closeStats() {
+    var overlay = document.getElementById('kotoz-stat-overlay');
+    if (overlay) overlay.classList.remove('open');
+  }
+
+  async function loadStats() {
+    var list = document.getElementById('kotoz-stat-list');
+    if (!list) return;
+    if (!ctx) {
+      list.innerHTML = '<div class="kotoz-lb-empty">Нет связи с сервером</div>';
+      return;
+    }
+    if (!ctx.uid) {
+      list.innerHTML = '<div class="kotoz-lb-empty">Войди в аккаунт, чтобы смотреть статистику</div>';
+      return;
+    }
+    list.innerHTML = '<div class="kotoz-lb-empty">Загрузка…</div>';
+    try {
+      var res = await ctx.client
+        .from('visits')
+        .select('name,email,event,created_at')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (res.error) {
+        if (String(res.error.message || '').indexOf('Could not find the table') !== -1) {
+          list.innerHTML = '<div class="kotoz-lb-empty">Таблица visits не создана — выполни SQL в Supabase.</div>';
+          return;
+        }
+        throw res.error;
+      }
+      var rows = res.data || [];
+      if (!rows.length) {
+        list.innerHTML = '<div class="kotoz-lb-empty">Пока никто не заходил</div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < rows.length; i++) {
+        var v = rows[i] || {};
+        var nm = String(v.name || v.email || 'Котозаяц').slice(0, 24);
+        html += '<div class="kotoz-lb-row">' +
+          '<span class="kotoz-stat-ev">' + escapeHtml(eventLabel(v.event)) + '</span>' +
+          '<span class="kotoz-lb-name">' + escapeHtml(nm) + '</span>' +
+          '<span class="kotoz-stat-time">' + escapeHtml(fmtDateTime(v.created_at)) + '</span>' +
+          '</div>';
+      }
+      list.innerHTML = html;
+    } catch (e) {
+      console.warn('[cloud] статистика:', e);
+      list.innerHTML = '<div class="kotoz-lb-empty">Не удалось загрузить статистику</div>';
+    }
   }
 
   // ---------- профили и комментарии ----------
@@ -679,10 +819,10 @@
       '</div>';
 
     if (isMe && !isPermanent()) {
-      html += '<button class="kotoz-prof-acc" id="kotoz-prof-acc" type="button">Войти / привязать почту</button>';
+      html += '<button class="kotoz-prof-acc" id="kotoz-prof-acc" type="button">Войти / зарегистрироваться</button>';
     }
 
-    if (ctx) {
+    if (ctx && ctx.uid) {
       html += '<div class="kotoz-cm-form">' +
         '<textarea id="kotoz-cm-input" maxlength="500" placeholder="Оставить комментарий…"></textarea>' +
         '<button id="kotoz-cm-send" type="button">Отправить</button>' +
@@ -729,7 +869,11 @@
   }
 
   async function postComment(uid) {
-    if (!ctx) return;
+    if (!ctx || !ctx.uid) {
+      var gm = document.getElementById('kotoz-cm-msg');
+      if (gm) gm.textContent = 'Войди в аккаунт, чтобы комментировать';
+      return;
+    }
     var ta = document.getElementById('kotoz-cm-input');
     if (!ta) return;
     var body = String(ta.value || '').trim();
@@ -760,7 +904,7 @@
   }
 
   async function deleteComment(id, uid) {
-    if (!ctx || !id) return;
+    if (!ctx || !ctx.uid || !id) return;
     try {
       var res = await ctx.client.from('comments').delete()
         .eq('id', Number(id))
@@ -805,6 +949,7 @@
     var prevUid = ctx.uid;
     ctx.session = session;
     ctx.uid = session.user.id;
+    startPolling();
     if (session.user.id !== prevUid) {
       lastPushedJson = '';
       await hydrate({ preferCloud: true });
@@ -823,6 +968,7 @@
       var r = await ctx.client.auth.signInWithPassword({ email: email, password: pass });
       if (r.error) throw r.error;
       await adoptSession(r.data && r.data.session);
+      logVisit('login');
       authMsg('Готово, ты в аккаунте');
       document.getElementById('kotoz-acc-pass').value = '';
     } catch (e) {
@@ -836,19 +982,27 @@
     var email = (document.getElementById('kotoz-acc-email').value || '').trim();
     var pass = document.getElementById('kotoz-acc-pass').value || '';
     if (!email || !pass) { authMsg('Введи почту и пароль', true); return; }
-    authMsg('Привязываю…');
+    authMsg('Создаю аккаунт…');
     var redirect = window.location.origin + window.location.pathname;
     try {
-      var r = await ctx.client.auth.updateUser(
+      var r = await ctx.client.auth.signUp(
         { email: email, password: pass },
         { emailRedirectTo: redirect }
       );
       if (r.error) throw r.error;
-      var s = await ctx.client.auth.getSession();
-      await adoptSession(s && s.data ? s.data.session : null);
       var u = r.data && r.data.user;
-      if (u && !u.email_confirmed_at) authMsg('Проверь почту и подтверди адрес', false);
-      else authMsg('Аккаунт привязан, прогресс в облаке', false);
+      if (u && u.identities && u.identities.length === 0) {
+        authMsg('Такая почта уже есть — жми «Войти»', true);
+        return;
+      }
+      var s = r.data && r.data.session;
+      if (s) {
+        await adoptSession(s);
+        logVisit('signup');
+        authMsg('Аккаунт создан — прогресс в облаке', false);
+      } else {
+        authMsg('Аккаунт создан. Проверь почту и подтверди адрес, потом войди.', false);
+      }
       document.getElementById('kotoz-acc-pass').value = '';
     } catch (e) {
       authMsg(authErrorText(e), true);
@@ -876,7 +1030,7 @@
       form.style.display = 'none';
       out.style.display = '';
     } else {
-      status.textContent = 'Гость — прогресс только в этом браузере. Привяжи почту, чтобы не потерять.';
+      status.textContent = 'Гость — войди или зарегистрируйся, чтобы сохранять прогресс в облаке.';
       form.style.display = '';
       out.style.display = 'none';
     }
@@ -888,9 +1042,10 @@
     showLoader();
     try {
       ctx = await initSupabase();
-      if (ctx) {
+      if (ctx && ctx.uid) {
         await hydrate();
         await syncProfileFromLocal();
+        if (shouldLogVisit()) logVisit('visit');
       }
     } catch (e) {
       console.warn('[cloud] Supabase недоступен, играем локально:', e);
