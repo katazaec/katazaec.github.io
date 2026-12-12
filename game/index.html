@@ -349,6 +349,42 @@
     height: 100%;
     display: block;
     cursor: pointer;
+    touch-action: none;
+  }
+
+  .cling-controls {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .cling-btn {
+    pointer-events: auto;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(3px);
+    transition: transform 0.08s, background 0.08s;
+    touch-action: none;
+  }
+
+  .cling-btn.pressed {
+    background: rgba(255, 165, 2, 0.5);
+    border-color: #ffa502;
+    transform: scale(0.93);
   }
 
   #wave-view {
@@ -494,11 +530,15 @@
   </div>
 
   <div id="cling-view">
-    <div class="wave-canvas-box">
+    <div class="wave-canvas-box cling-box">
       <canvas id="cling-canvas"></canvas>
+      <div class="cling-controls">
+        <div class="cling-btn" id="cling-duck">ВНИЗ</div>
+        <div class="cling-btn" id="cling-jump">ПРЫЖОК</div>
+      </div>
     </div>
     <div class="wave-hint">
-      Все четверо зацепились за поезд! Тапай по каждому — держись и перепрыгивай препятствия. Тап по пустому месту подтягивает всех.
+      Свайп вверх или кнопка ПРЫЖОК — прыжок. Вниз — присесть (в воздухе прижимает к крыше). В меню героев сверху выбери зацепера.
     </div>
   </div>
 </div>
@@ -709,6 +749,7 @@
     updateUI();
     speechBubbleEl.textContent = getRandomPhrase(key);
     rebuildBackgroundParticles(cfg.particle);
+    if (currentMode === "cling") resetCling();
   }
 
   function switchMode(mode) {
@@ -735,7 +776,7 @@
       stat1Label.textContent = "Дистанция";
       stat2Label.textContent = "Рекорд";
       resizeCling();
-      if (!cling.started) resetCling();
+      if (clingGame.state !== "PLAYING") resetCling();
     }
     updateUI();
   }
@@ -813,8 +854,9 @@
       totalClicksEl.textContent = fedStats[currentCharKey].toLocaleString("ru-RU");
       comboValEl.textContent = throwCount.toLocaleString("ru-RU");
     } else {
-      totalClicksEl.textContent = Math.floor(cling.distance / 10).toLocaleString("ru-RU") + " м";
-      comboValEl.textContent = Math.floor(cling.best / 10).toLocaleString("ru-RU") + " м";
+      const dist = Math.floor(clingGame.score);
+      totalClicksEl.textContent = dist.toLocaleString("ru-RU") + " м";
+      comboValEl.textContent = Math.max(clingGame.best, dist).toLocaleString("ru-RU") + " м";
     }
 
     const pct = Math.round(meterValue);
@@ -1036,9 +1078,7 @@
 
     waveTime += 0.025;
     if (currentMode === "cling") {
-      if (!cling.started) resetCling();
       stepCling(dt);
-      drawCling();
     } else if (currentMode === "wave") {
       wCtx.clearRect(0, 0, wWidth, wHeight);
 
@@ -1170,396 +1210,724 @@
 
   const clingCanvas = document.getElementById("cling-canvas");
   const clingCtx = clingCanvas.getContext("2d");
-  const CLING_KEYS = ["kvasolya", "yosul", "katazaec", "natsuki"];
+
+  const AudioSys = {
+    ctx: null,
+    init() {
+      try {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === "suspended") this.ctx.resume();
+      } catch (err) {}
+    },
+    playTone(freq, type, duration, vol) {
+      if (!this.ctx) return;
+      try {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        gain.gain.setValueAtTime(vol || 0.09, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      } catch (err) {}
+    },
+    jump() { this.playTone(340, "square", 0.14, 0.07); },
+    doubleJump() { this.playTone(480, "square", 0.14, 0.07); },
+    slam() { this.playTone(180, "triangle", 0.1, 0.08); },
+    hit() { this.playTone(105, "sawtooth", 0.28, 0.14); },
+    bonus() {
+      this.playTone(540, "sine", 0.09, 0.09);
+      setTimeout(() => this.playTone(810, "sine", 0.14, 0.09), 70);
+    },
+    clack() { this.playTone(62, "triangle", 0.07, 0.06); }
+  };
+
+  const CLING_CFG = {
+    natsuki: { sprite: "natsuki", hp: 3, maxJumps: 2, jumpBoost: 1.0, speedMult: 1.02, scoreMult: 1.1, duckScale: 0.52 },
+    yosul: { sprite: "yosul", hp: 4, maxJumps: 1, jumpBoost: 1.02, speedMult: 0.96, scoreMult: 1.0, duckScale: 0.55 },
+    kvasolya: { sprite: "kvasolya", hp: 3, maxJumps: 1, jumpBoost: 1.08, speedMult: 1.14, scoreMult: 1.5, duckScale: 0.52 },
+    katazaec: { sprite: "kiwi_katazayts", hp: 3, maxJumps: 1, jumpBoost: 1.24, speedMult: 1.05, scoreMult: 1.25, duckScale: 0.44 }
+  };
+
+  const CLING_PHRASES = {
+    natsuki: ["Не смотри на меня!", "Держусь!", "Быстрее!"],
+    yosul: ["Изи катка", "Не догонят!", "Погнали!"],
+    kvasolya: ["Ом-ном-ном!", "Сосиска топ!", "Газуем!"],
+    katazaec: ["Плати легко!", "Клюв по ветру!", "Тыгыдык!"]
+  };
 
   let cWidth = 360;
   let cHeight = 380;
+  let clingS = 0.62;
 
-  const cling = {
-    started: false,
-    over: false,
-    distance: 0,
-    best: (function () {
-      try { return parseFloat(localStorage.getItem("cling_best") || "0") || 0; }
-      catch (err) { return 0; }
-    })(),
-    speed: 115,
-    spawnTimer: 1.1,
-    phraseTimer: 2,
-    uiTimer: 0,
-    shake: 0,
-    obstacleGap: 0,
-    riders: [],
-    obstacles: [],
-    sparks: []
+  function rrect(g, x, y, w, h, r) {
+    if (g.roundRect) { g.beginPath(); g.roundRect(x, y, w, h, r); return; }
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r);
+    g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r);
+    g.quadraticCurveTo(x, y, x + r, y);
+    g.closePath();
+  }
+
+  function clingTrainTop() {
+    return cHeight - Math.max(84, 118 * clingS);
+  }
+
+  function clingBestLoad() {
+    try { return parseInt(localStorage.getItem("zacepery_best") || "0", 10) || 0; }
+    catch (err) { return 0; }
+  }
+
+  const clingGame = {
+    state: "IDLE",
+    score: 0,
+    best: clingBestLoad(),
+    speed: 7.5,
+    frame: 0,
+    clack: 0,
+    acc: 0,
+    reason: "",
+    uiTick: 0
   };
 
-  function clingRoofY() {
-    return cHeight * 0.66;
-  }
+  const clingPlayer = {
+    x: 0,
+    y: 0,
+    baseW: 44,
+    baseH: 60,
+    vy: 0,
+    jumpsLeft: 1,
+    jumpBuffer: 0,
+    isDucking: false,
+    hp: 3,
+    invuln: 0
+  };
 
-  function clingRiderX(i) {
-    return cWidth * 0.16 + i * (cWidth * 0.68 / 3);
-  }
+  let clingObstacles = [];
+  let clingBonuses = [];
+  let clingTrees = [];
+  let clingPoles = [];
+  let clingParticles = [];
+  let clingPhrase = "";
+  let clingPhraseTimer = 0;
+  let clingTouch = null;
 
-  function resetCling() {
-    cling.started = true;
-    cling.over = false;
-    cling.distance = 0;
-    cling.speed = 115;
-    cling.spawnTimer = 1.1;
-    cling.phraseTimer = 1.8;
-    cling.uiTimer = 0;
-    cling.shake = 0;
-    cling.obstacles.length = 0;
-    cling.sparks.length = 0;
-    cling.riders = CLING_KEYS.map((key, i) => ({
-      key: key,
-      grip: 100,
-      dy: 0,
-      vy: 0,
-      alive: true,
-      falling: 0,
-      hitFlash: 0
-    }));
-    updateUI();
+  function clingSay(text) {
+    clingPhrase = text;
+    clingPhraseTimer = 85;
   }
 
   function resizeCling() {
     const rect = clingCanvas.parentElement.getBoundingClientRect();
-    cWidth = Math.max(280, rect.width || 360);
-    cHeight = Math.max(300, rect.height || 380);
+    cWidth = Math.max(280, Math.round(rect.width || 360));
+    cHeight = Math.max(300, Math.round(rect.height || 380));
     clingCanvas.width = cWidth;
     clingCanvas.height = cHeight;
+    clingS = Math.max(0.58, Math.min(1, cWidth / 800));
+    if (clingGame.state !== "IDLE") {
+      clingPlayer.x = cWidth * 0.13;
+    }
   }
 
-  function clingSparks(x, y, n) {
-    for (let i = 0; i < n; i++) {
-      cling.sparks.push({
+  function resetCling() {
+    AudioSys.init();
+    resizeCling();
+
+    const key = CLING_CFG[currentCharKey] ? currentCharKey : "kvasolya";
+    const cfg = CLING_CFG[key];
+    const s = clingS;
+
+    clingGame.state = "PLAYING";
+    clingGame.score = 0;
+    clingGame.speed = 7.5 * cfg.speedMult * s;
+    clingGame.frame = 0;
+    clingGame.clack = 0;
+    clingGame.acc = 0;
+    clingGame.reason = "";
+    clingObstacles = [];
+    clingBonuses = [];
+    clingParticles = [];
+
+    clingPlayer.x = cWidth * 0.13;
+    clingPlayer.baseW = 44;
+    clingPlayer.baseH = 60;
+    clingPlayer.vy = 0;
+    clingPlayer.jumpsLeft = cfg.maxJumps;
+    clingPlayer.jumpBuffer = 0;
+    clingPlayer.isDucking = false;
+    clingPlayer.hp = cfg.hp;
+    clingPlayer.invuln = 0;
+    clingPlayer.y = clingTrainTop() - 60 * s;
+
+    clingTrees = [];
+    const treeCount = Math.ceil(cWidth / 70) + 2;
+    for (let i = 0; i < treeCount; i++) {
+      clingTrees.push({ x: i * 90 * s + 30, h: (70 + Math.random() * 90) * s });
+    }
+    clingPoles = [cWidth * 0.5, cWidth * 1.15];
+
+    const list = CLING_PHRASES[key];
+    clingSay(list[Math.floor(Math.random() * list.length)]);
+
+    updateUI();
+    drawCling();
+  }
+
+  function clingTriggerJump() {
+    if (clingGame.state !== "PLAYING") return;
+    clingPlayer.jumpBuffer = 8;
+    clingExecuteJump();
+  }
+
+  function clingExecuteJump() {
+    const cfg = CLING_CFG[currentCharKey] || CLING_CFG.kvasolya;
+    if (clingPlayer.jumpBuffer > 0 && clingPlayer.jumpsLeft > 0) {
+      const isDouble = clingPlayer.jumpsLeft < cfg.maxJumps;
+      const boost = cfg.jumpBoost || 1;
+      clingPlayer.vy = -14.8 * boost * clingS * (isDouble ? 0.92 : 1);
+      clingPlayer.jumpsLeft--;
+      clingPlayer.jumpBuffer = 0;
+      clingPlayer.isDucking = false;
+      AudioSys.init();
+      if (isDouble) AudioSys.doubleJump();
+      else AudioSys.jump();
+      clingDust(clingPlayer.x + 20 * clingS, clingPlayer.y + 60 * clingS);
+    }
+  }
+
+  function clingSetDuck(state) {
+    if (clingGame.state !== "PLAYING") return;
+    clingPlayer.isDucking = state;
+    const btn = document.getElementById("cling-duck");
+    if (btn) btn.classList.toggle("pressed", state);
+    if (state && clingPlayer.y + 60 * clingS < clingTrainTop()) {
+      clingPlayer.vy = Math.max(clingPlayer.vy, 14 * clingS);
+      AudioSys.slam();
+    }
+  }
+
+  function clingDust(x, y) {
+    for (let i = 0; i < 6; i++) {
+      clingParticles.push({
         x: x, y: y,
-        vx: (Math.random() - 0.5) * 260,
-        vy: -Math.random() * 220,
-        life: 1
+        vx: (-Math.random() * 3.5 - 1) * clingS,
+        vy: -Math.random() * 2.2 * clingS,
+        life: 18,
+        color: "#dfe4ea"
       });
     }
   }
 
-  function clingTap(clientX, clientY) {
-    const rect = clingCanvas.getBoundingClientRect();
-    const px = (clientX - rect.left) * (cWidth / rect.width);
-    const py = (clientY - rect.top) * (cHeight / rect.height);
+  function clingSpawnObstacle() {
+    const rand = Math.random();
+    const roof = clingTrainTop();
+    const s = clingS;
+    if (rand < 0.36) {
+      clingObstacles.push({ type: "pantograph", x: cWidth + 50 * s, y: roof - 42 * s, w: 44 * s, h: 42 * s, label: "⚡ ТОК" });
+    } else if (rand < 0.72) {
+      clingObstacles.push({ type: "beam", x: cWidth + 50 * s, y: roof - 115 * s, w: 68 * s, h: 72 * s, label: "⚠️ БАЛКА" });
+    } else {
+      clingObstacles.push({ type: "guard", x: cWidth + 50 * s, y: roof - 54 * s, w: 36 * s, h: 54 * s, label: "👮" });
+    }
+  }
 
-    if (cling.over) {
-      resetCling();
-      return;
+  function clingSpawnBonus() {
+    const roof = clingTrainTop();
+    const s = clingS;
+    const high = Math.random() > 0.45;
+    clingBonuses.push({
+      x: cWidth + 50 * s,
+      y: high ? roof - 110 * s : roof - 40 * s,
+      r: 14 * s,
+      type: Math.random() > 0.22 ? "energy" : "heart"
+    });
+  }
+
+  function clingUpdate() {
+    if (clingGame.state !== "PLAYING") return;
+    clingGame.frame++;
+    const s = clingS;
+    const cfg = CLING_CFG[currentCharKey] || CLING_CFG.kvasolya;
+
+    clingGame.clack += clingGame.speed;
+    if (clingGame.clack > 270 * s) { AudioSys.clack(); clingGame.clack = 0; }
+
+    clingGame.speed = Math.min(15 * s, clingGame.speed + 0.0017 * s);
+    clingGame.score += clingGame.speed * 0.08 * (cfg.scoreMult || 1) / s * s;
+
+    const prevH = (clingPlayer.isDucking ? 60 * cfg.duckScale : 60) * s;
+    const roof = clingTrainTop();
+
+    if (clingPlayer.jumpBuffer > 0) clingPlayer.jumpBuffer--;
+
+    clingPlayer.vy += 0.78 * s;
+    clingPlayer.y += clingPlayer.vy;
+
+    if (clingPlayer.y + prevH >= roof) {
+      clingPlayer.y = roof - prevH;
+      clingPlayer.vy = 0;
+      clingPlayer.jumpsLeft = cfg.maxJumps;
+      clingExecuteJump();
     }
 
-    let bestI = -1;
-    let bestD = 1e9;
-    cling.riders.forEach((r, i) => {
-      if (!r.alive) return;
-      const x = clingRiderX(i);
-      const y = clingRoofY() - 20 - r.dy;
-      const d = Math.hypot(px - x, py - y);
-      if (d < bestD) { bestD = d; bestI = i; }
+    if (clingPlayer.invuln > 0) clingPlayer.invuln--;
+    if (clingPhraseTimer > 0) clingPhraseTimer--;
+
+    clingTrees.forEach(t => {
+      t.x -= clingGame.speed * 0.35;
+      if (t.x < -100 * s) t.x = cWidth + 50 * s;
+    });
+    clingPoles = clingPoles.map(px => {
+      px -= clingGame.speed * 1.15;
+      return px < -50 * s ? cWidth + 260 * s : px;
     });
 
-    if (bestI >= 0 && bestD < 52) {
-      const r = cling.riders[bestI];
-      r.grip = Math.min(100, r.grip + 22);
-      if (r.dy <= 0.5) r.vy = -355;
-      const cfg = CHARACTERS[r.key];
-      const word = cfg.popWords[Math.floor(Math.random() * cfg.popWords.length)];
-      spawnFloatingText(clientX, clientY, word);
-      speechBubbleEl.textContent = getRandomPhrase(r.key);
-      clingSparks(clingRiderX(bestI), clingRoofY() - 18 - r.dy, 5);
-    } else {
-      cling.riders.forEach(r => {
-        if (r.alive) r.grip = Math.min(100, r.grip + 6);
-      });
-      spawnFloatingText(clientX, clientY, "ДЕРЖИСЬ!");
+    const spawnInterval = Math.max(52, Math.floor(112 - (clingGame.speed / s) * 2.4));
+    if (clingGame.frame % spawnInterval === 0) clingSpawnObstacle();
+    if (clingGame.frame % 155 === 0 && Math.random() > 0.3) clingSpawnBonus();
+
+    const currentH = (clingPlayer.isDucking ? 60 * cfg.duckScale : 60) * s;
+    const px = clingPlayer.x + 8 * s;
+    const py = clingPlayer.y + 5 * s;
+    const pw = 44 * s - 16 * s;
+    const ph = currentH - 7 * s;
+
+    for (let i = clingObstacles.length - 1; i >= 0; i--) {
+      const obs = clingObstacles[i];
+      obs.x -= clingGame.speed;
+
+      if (clingPlayer.invuln === 0 &&
+          px < obs.x + obs.w && px + pw > obs.x &&
+          py < obs.y + obs.h && py + ph > obs.y) {
+        clingPlayer.hp--;
+        clingPlayer.invuln = 60;
+        AudioSys.hit();
+        clingSay("Ай, зацепило!");
+        clingObstacles.splice(i, 1);
+        if (clingPlayer.hp <= 0) { clingGameOver(obs.type); return; }
+        continue;
+      }
+      if (obs.x + obs.w < -60 * s) clingObstacles.splice(i, 1);
     }
+
+    for (let i = clingBonuses.length - 1; i >= 0; i--) {
+      const b = clingBonuses[i];
+      b.x -= clingGame.speed;
+
+      if (px < b.x + b.r && px + pw > b.x - b.r &&
+          py < b.y + b.r && py + ph > b.y - b.r) {
+        AudioSys.bonus();
+        if (b.type === "heart" && clingPlayer.hp < cfg.hp) {
+          clingPlayer.hp++;
+          clingSay("+1 ХП!");
+        } else {
+          clingGame.score += 50;
+          clingSay("Буст! +50м");
+        }
+        clingBonuses.splice(i, 1);
+        continue;
+      }
+      if (b.x < -50 * s) clingBonuses.splice(i, 1);
+    }
+
+    for (let i = clingParticles.length - 1; i >= 0; i--) {
+      const p = clingParticles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life--;
+      if (p.life <= 0) clingParticles.splice(i, 1);
+    }
+
+    clingGame.uiTick++;
+    if (clingGame.uiTick % 12 === 0) updateUI();
   }
 
-  clingCanvas.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    clingTap(e.clientX, e.clientY);
-  });
-
-  function stepCling(dt) {
-    if (!cling.started) return;
-
-    if (!cling.over) {
-      cling.speed = Math.min(430, 115 + cling.distance * 0.018);
-      cling.distance += cling.speed * dt;
-
-      cling.spawnTimer -= dt;
-      if (cling.spawnTimer <= 0) {
-        cling.obstacles.push({
-          x: cWidth + 34,
-          w: 24,
-          h: 30 + Math.random() * 22,
-          dead: false
-        });
-        cling.spawnTimer = Math.max(0.62, 1.55 - cling.distance / 900) + Math.random() * 0.55;
-      }
-
-      cling.riders.forEach((r, i) => {
-        if (!r.alive) return;
-
-        r.grip -= (4.4 + cling.speed * 0.016) * dt;
-        if (r.hitFlash > 0) r.hitFlash -= dt * 3;
-
-        if (r.dy > 0 || r.vy < 0) {
-          r.dy += r.vy * dt;
-          r.vy += 950 * dt;
-          if (r.dy <= 0) { r.dy = 0; r.vy = 0; }
-        }
-
-        if (r.grip <= 0) {
-          r.grip = 0;
-          r.alive = false;
-          cling.over = true;
-          r.falling = 0.001;
-          cling.shake = 1;
-          if (cling.distance > cling.best) {
-            cling.best = cling.distance;
-            try { localStorage.setItem("cling_best", String(cling.best)); } catch (err) {}
-          }
-          updateUI();
-        }
-      });
-
-      for (let i = cling.obstacles.length - 1; i >= 0; i--) {
-        const o = cling.obstacles[i];
-        o.x -= cling.speed * dt;
-        if (o.x < -60) { cling.obstacles.splice(i, 1); continue; }
-        if (o.dead) continue;
-
-        cling.riders.forEach((r, idx) => {
-          if (!r.alive) return;
-          const rx = clingRiderX(idx);
-          if (r.dy > 22) return;
-          if (Math.abs(rx - o.x) < o.w * 0.5 + 15) {
-            r.grip = Math.max(0, r.grip - 26);
-            r.hitFlash = 1;
-            o.dead = true;
-            clingSparks(rx, clingRoofY() - 10, 9);
-            cling.shake = Math.min(1, cling.shake + 0.5);
-            if (r.grip <= 0) {
-              r.alive = false;
-              cling.over = true;
-              r.falling = 0.001;
-              if (cling.distance > cling.best) {
-                cling.best = cling.distance;
-                try { localStorage.setItem("cling_best", String(cling.best)); } catch (err) {}
-              }
-              updateUI();
-            }
-          }
-        });
-      }
-
-      cling.phraseTimer -= dt;
-      if (cling.phraseTimer <= 0) {
-        cling.phraseTimer = 2.2 + Math.random() * 1.8;
-        const alive = cling.riders.filter(r => r.alive);
-        if (alive.length) {
-          const k = alive[Math.floor(Math.random() * alive.length)].key;
-          speechBubbleEl.textContent = getRandomPhrase(k);
-        }
-      }
-
-      cling.uiTimer += dt;
-      if (cling.uiTimer > 0.15) { cling.uiTimer = 0; updateUI(); }
-    } else {
-      cling.riders.forEach(r => {
-        if (!r.alive && r.falling > 0 && r.falling < 1) r.falling += dt * 1.6;
-      });
+  function clingGameOver(reasonType) {
+    clingGame.state = "OVER";
+    clingGame.reason = reasonType;
+    const cur = Math.floor(clingGame.score);
+    if (cur > clingGame.best) {
+      clingGame.best = cur;
+      try { localStorage.setItem("zacepery_best", String(cur)); } catch (err) {}
     }
-
-    if (cling.shake > 0) cling.shake = Math.max(0, cling.shake - dt * 2.4);
-
-    for (let i = cling.sparks.length - 1; i >= 0; i--) {
-      const sp = cling.sparks[i];
-      sp.x += sp.vx * dt;
-      sp.y += sp.vy * dt;
-      sp.vy += 620 * dt;
-      sp.life -= dt * 1.8;
-      if (sp.life <= 0) cling.sparks.splice(i, 1);
-    }
+    updateUI();
   }
 
-  function drawCling() {
-    const g = clingCtx;
-    const roof = clingRoofY();
-    g.clearRect(0, 0, cWidth, cHeight);
-
+  function drawHeroSprite(g, charId, x, y, w, h, frame, isDucking) {
     g.save();
-    if (cling.shake > 0) {
-      g.translate((Math.random() - 0.5) * 6 * cling.shake, (Math.random() - 0.5) * 5 * cling.shake);
-    }
 
-    const sky = g.createLinearGradient(0, 0, 0, cHeight);
-    sky.addColorStop(0, "rgba(16, 22, 58, 0.75)");
-    sky.addColorStop(0.55, "rgba(46, 52, 110, 0.4)");
-    sky.addColorStop(1, "rgba(6, 10, 26, 0.75)");
-    g.fillStyle = sky;
-    g.fillRect(-10, -10, cWidth + 20, cHeight + 20);
-
-    g.fillStyle = "rgba(255, 255, 255, 0.9)";
-    g.beginPath();
-    g.arc(cWidth * 0.82, cHeight * 0.13, 15, 0, Math.PI * 2);
-    g.fill();
-
-    const par = (cling.distance * 0.16) % 64;
-    g.fillStyle = "rgba(255, 255, 255, 0.10)";
-    for (let i = -1; i < cWidth / 64 + 2; i++) {
-      const bx = i * 64 - par;
-      const bh = cHeight * (0.10 + ((i * 37) % 5) * 0.03);
-      g.fillRect(bx, roof - bh, 44, bh);
-    }
-
-    const railY = cHeight * 0.9;
-    const off = (cling.distance * 1.4) % 46;
-    g.strokeStyle = "rgba(255, 255, 255, 0.22)";
-    g.lineWidth = 3;
-    for (let x = -off - 46; x < cWidth + 46; x += 46) {
+    if (charId === "natsuki") {
+      g.fillStyle = "#ff9ff3";
+      g.strokeStyle = "#2f3542";
+      g.lineWidth = 2;
+      const bounce = Math.sin(frame * 0.25) * 2;
+      g.beginPath(); g.ellipse(x + 4, y + 14 + bounce, 7, 13, 0.35, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(x + w - 4, y + 14 - bounce, 7, 13, -0.35, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = "#747d8c";
+      rrect(g, x + 7, y + h * 0.45, w - 14, h * 0.35, 4); g.fill(); g.stroke();
+      g.fillStyle = "#ff4757";
+      g.beginPath(); g.arc(x + w * 0.65, y + h * 0.54, 3.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#3742fa";
+      g.fillRect(x + 6, y + h * 0.76, w - 12, h * 0.16);
+      g.strokeRect(x + 6, y + h * 0.76, w - 12, h * 0.16);
+      g.fillStyle = "#ffeaa7";
+      g.beginPath(); g.arc(x + w / 2, y + h * 0.28, w * 0.34, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = "#ff9ff3";
       g.beginPath();
-      g.moveTo(x, railY - 16);
-      g.lineTo(x + 20, railY + 12);
+      g.arc(x + w / 2, y + h * 0.24, w * 0.36, Math.PI, Math.PI * 2);
+      g.lineTo(x + w * 0.82, y + h * 0.32);
+      g.lineTo(x + w * 0.55, y + h * 0.24);
+      g.lineTo(x + w * 0.35, y + h * 0.33);
+      g.lineTo(x + w * 0.18, y + h * 0.26);
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#ff4757";
+      g.fillRect(x + 4, y + 6, 7, 6);
+      g.fillRect(x + w - 11, y + 6, 7, 6);
+      g.fillStyle = "#ff6b81";
+      g.beginPath(); g.arc(x + w * 0.64, y + h * 0.3, 3.2, 0, Math.PI * 2); g.fill();
+
+    } else if (charId === "yosul") {
+      g.strokeStyle = "#111";
+      g.lineWidth = 2;
+      g.fillStyle = "#f1f2f6";
+      rrect(g, x + 4, y + h * 0.42, w - 8, h * 0.55, 9); g.fill(); g.stroke();
+      g.beginPath();
+      g.moveTo(x + w * 0.55, y + h * 0.52); g.lineTo(x + w * 0.55, y + h * 0.72);
+      g.moveTo(x + w * 0.72, y + h * 0.52); g.lineTo(x + w * 0.72, y + h * 0.72);
       g.stroke();
-    }
-    g.strokeStyle = "rgba(255, 255, 255, 0.4)";
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(0, railY - 10);
-    g.lineTo(cWidth, railY - 10);
-    g.stroke();
-
-    const trainLeft = -6;
-    const trainW = cWidth + 12;
-    const bodyH = cHeight * 0.18;
-    const grad = g.createLinearGradient(0, roof, 0, roof + bodyH);
-    grad.addColorStop(0, "#e9edf4");
-    grad.addColorStop(0.5, "#b9c4d6");
-    grad.addColorStop(1, "#7d8aa3");
-    g.fillStyle = grad;
-    g.beginPath();
-    if (g.roundRect) g.roundRect(trainLeft, roof, trainW, bodyH, 14);
-    else g.rect(trainLeft, roof, trainW, bodyH);
-    g.fill();
-
-    g.fillStyle = "#ff9f2e";
-    g.fillRect(trainLeft + 6, roof + bodyH - 12, trainW - 12, 7);
-
-    g.fillStyle = "rgba(40, 70, 120, 0.85)";
-    for (let i = 0; i < 5; i++) {
+      g.fillStyle = "#8395a7";
+      g.beginPath(); g.arc(x + w / 2, y + h * 0.32, w * 0.36, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = "#747d8c";
       g.beginPath();
-      if (g.roundRect) g.roundRect(cWidth * 0.12 + i * cWidth * 0.17, roof + 12, cWidth * 0.11, bodyH * 0.42, 5);
-      else g.rect(cWidth * 0.12 + i * cWidth * 0.17, roof + 12, cWidth * 0.11, bodyH * 0.42);
-      g.fill();
-    }
-
-    const wheelY = railY - 12;
-    for (let i = 0; i < 4; i++) {
-      const wx = cWidth * 0.12 + i * cWidth * 0.26 + off * 0.5;
-      g.fillStyle = "#2b3044";
+      g.ellipse(x + 4, y + h * 0.42, 5, 13, 0.25, 0, Math.PI * 2);
+      g.ellipse(x + w - 4, y + h * 0.42, 5, 13, -0.25, 0, Math.PI * 2);
+      g.fill(); g.stroke();
+      g.fillStyle = "#1e272e";
       g.beginPath();
-      g.arc(wx, wheelY, 12, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = "#9aa4b8";
-      g.beginPath();
-      g.arc(wx, wheelY, 5, 0, Math.PI * 2);
-      g.fill();
-    }
-
-    cling.obstacles.forEach(o => {
-      if (o.dead) return;
-      const x = o.x - o.w / 2;
-      g.fillStyle = "#ff9f1a";
-      g.fillRect(x, roof - o.h, o.w, o.h);
-      g.fillStyle = "#3a2a10";
-      for (let sy = roof - o.h + 4; sy < roof - 4; sy += 12) {
-        g.fillRect(x + 2, sy, o.w - 4, 5);
-      }
-      g.fillStyle = "rgba(255,255,255,0.75)";
-      g.fillRect(x + o.w * 0.3, roof - o.h - 4, o.w * 0.4, 4);
-    });
-
-    cling.riders.forEach((r, i) => {
-      const x = clingRiderX(i);
-      const y = roof - 20 - r.dy + (r.falling > 0 ? r.falling * r.falling * 260 : 0);
-      const alpha = r.falling > 0 ? Math.max(0, 1 - r.falling) : 1;
-
-      g.save();
-      g.globalAlpha = alpha;
-
-      g.beginPath();
-      g.arc(x, y, 21, 0, Math.PI * 2);
-      g.closePath();
-      g.save();
-      g.clip();
-      const img = loadedImages[r.key];
-      if (img && img.complete) g.drawImage(img, x - 21, y - 21, 42, 42);
-      g.restore();
-
-      g.lineWidth = 3;
-      g.strokeStyle = r.hitFlash > 0 ? "#ff4757" : (r.grip < 30 ? "#ff9f43" : "rgba(255,255,255,0.92)");
-      g.stroke();
-
-      const barW = 34;
-      const barX = x - barW / 2;
-      const barY = roof - 6;
-      g.fillStyle = "rgba(0,0,0,0.55)";
-      g.fillRect(barX, barY, barW, 5);
-      const pct = Math.max(0, Math.min(100, r.grip)) / 100;
-      g.fillStyle = pct > 0.55 ? "#2ed573" : (pct > 0.28 ? "#ffa502" : "#ff4757");
-      g.fillRect(barX, barY, barW * pct, 5);
-
-      g.restore();
-    });
-
-    cling.sparks.forEach(sp => {
-      g.globalAlpha = Math.max(0, sp.life);
-      g.fillStyle = "#ffe08a";
-      g.beginPath();
-      g.arc(sp.x, sp.y, 3 * sp.life, 0, Math.PI * 2);
-      g.fill();
-    });
-    g.globalAlpha = 1;
-
-    g.fillStyle = "rgba(255,255,255,0.95)";
-    g.font = "800 16px 'Segoe UI', Roboto, sans-serif";
-    g.textAlign = "left";
-    g.fillText(Math.floor(cling.distance / 10) + " м", 14, 26);
-
-    g.font = "700 12px 'Segoe UI', Roboto, sans-serif";
-    g.textAlign = "right";
-    g.fillStyle = "rgba(255,255,255,0.75)";
-    g.fillText("рекорд " + Math.floor(cling.best / 10) + " м", cWidth - 14, 26);
-
-    if (cling.over) {
-      g.fillStyle = "rgba(5, 8, 20, 0.62)";
-      g.fillRect(0, 0, cWidth, cHeight);
-      g.textAlign = "center";
+      g.moveTo(x + 2, y + h * 0.36);
+      g.lineTo(x + 5, y + 2);
+      g.lineTo(x + w * 0.3, y - 3);
+      g.lineTo(x + w * 0.55, y - 4);
+      g.lineTo(x + w * 0.85, y + 2);
+      g.lineTo(x + w - 2, y + h * 0.36);
+      g.lineTo(x + w * 0.75, y + h * 0.28);
+      g.lineTo(x + w * 0.55, y + h * 0.38);
+      g.lineTo(x + w * 0.35, y + h * 0.26);
+      g.closePath(); g.fill(); g.stroke();
       g.fillStyle = "#fff";
-      g.font = "900 26px 'Segoe UI', Roboto, sans-serif";
-      g.fillText("СОРВАЛСЯ!", cWidth / 2, cHeight * 0.40);
-      g.font = "800 18px 'Segoe UI', Roboto, sans-serif";
-      g.fillText("Дистанция: " + Math.floor(cling.distance / 10) + " м", cWidth / 2, cHeight * 0.50);
-      g.font = "600 14px 'Segoe UI', Roboto, sans-serif";
-      g.fillStyle = "rgba(255,255,255,0.8)";
-      g.fillText("Рекорд: " + Math.floor(cling.best / 10) + " м", cWidth / 2, cHeight * 0.56);
-      g.fillStyle = "#2ed573";
-      g.font = "800 16px 'Segoe UI', Roboto, sans-serif";
-      g.fillText("Тап — заново", cWidth / 2, cHeight * 0.66);
+      g.beginPath(); g.arc(x + w * 0.66, y + h * 0.35, 3.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#000";
+      g.beginPath(); g.arc(x + w * 0.68, y + h * 0.35, 2, 0, Math.PI * 2); g.fill();
+
+    } else if (charId === "kvasolya") {
+      g.strokeStyle = "#2f3542";
+      g.lineWidth = 2;
+      g.fillStyle = "#95afc0";
+      rrect(g, x + 5, y + h * 0.42, w - 10, h * 0.55, 11); g.fill(); g.stroke();
+      g.beginPath(); g.arc(x + w / 2, y + h * 0.3, w * 0.37, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = "#7f8fa6";
+      g.beginPath();
+      g.ellipse(x + 4, y + h * 0.38, 5.5, 14, 0.3, 0, Math.PI * 2);
+      g.ellipse(x + w - 4, y + h * 0.38, 5.5, 14, -0.3, 0, Math.PI * 2);
+      g.fill(); g.stroke();
+      g.fillStyle = "#111";
+      g.beginPath(); g.arc(x + w * 0.65, y + h * 0.28, 4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#fff";
+      g.beginPath(); g.arc(x + w * 0.67, y + h * 0.26, 1.5, 0, Math.PI * 2); g.fill();
+      g.save();
+      g.translate(x + w * 0.68, y + h * 0.42);
+      g.rotate(0.32);
+      g.fillStyle = "#e17055";
+      g.strokeStyle = "#6d214f";
+      g.lineWidth = 1.8;
+      rrect(g, 0, -4, 22, 8, 4); g.fill(); g.stroke();
+      g.restore();
+
+    } else if (charId === "kiwi_katazayts") {
+      g.strokeStyle = "#2f3542";
+      g.lineWidth = 2;
+      g.fillStyle = "#ff9f43";
+      rrect(g, x + 3, y + h * 0.38, w - 6, h * 0.58, 11); g.fill(); g.stroke();
+      g.strokeStyle = "#0984e3";
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(x + w * 0.62, y + h * 0.64, 5, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#8395a7";
+      g.strokeStyle = "#2f3542";
+      g.beginPath();
+      g.arc(x + 11, y + h - 3, 5, 0, Math.PI * 2);
+      g.arc(x + w - 11, y + h - 3, 5, 0, Math.PI * 2);
+      g.fill(); g.stroke();
+      g.fillStyle = "#ff9f43";
+      g.beginPath(); g.arc(x + w / 2, y + h * 0.28, w * 0.41, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = "#8395a7";
+      g.beginPath(); g.arc(x + w * 0.54, y + h * 0.31, w * 0.28, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = "#747d8c";
+      g.beginPath();
+      g.ellipse(x + 3, y + h * 0.44, 5, 13, 0.2, 0, Math.PI * 2);
+      g.ellipse(x + w - 3, y + h * 0.44, 5, 13, -0.2, 0, Math.PI * 2);
+      g.fill(); g.stroke();
+      g.fillStyle = "#ee5253";
+      g.beginPath();
+      g.moveTo(x + w * 0.65, y + h * 0.14);
+      g.quadraticCurveTo(x + w + 14, y + h * 0.18, x + w + 16, y + h * 0.32);
+      g.quadraticCurveTo(x + w * 0.85, y + h * 0.26, x + w * 0.62, y + h * 0.22);
+      g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#fff";
+      g.beginPath(); g.arc(x + w * 0.65, y + h * 0.08, 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = "#000";
+      g.beginPath(); g.arc(x + w * 0.66, y + h * 0.08, 1.8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#111";
+      g.beginPath(); g.arc(x + w * 0.66, y + h * 0.32, 3.2, 0, Math.PI * 2); g.fill();
     }
 
     g.restore();
   }
 
+  function drawCling() {
+    const g = clingCtx;
+    const s = clingS;
+    const roof = clingTrainTop();
+    const cfg = CLING_CFG[currentCharKey] || CLING_CFG.kvasolya;
+
+    g.clearRect(0, 0, cWidth, cHeight);
+
+    const grad = g.createLinearGradient(0, 0, 0, cHeight);
+    grad.addColorStop(0, "#0f0c29");
+    grad.addColorStop(0.6, "#302b63");
+    grad.addColorStop(1, "#24243e");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, cWidth, cHeight);
+
+    g.fillStyle = "#f5f6fa";
+    g.beginPath();
+    g.arc(cWidth - 80 * s, 60 * s + 10, 26 * s, 0, Math.PI * 2);
+    g.fill();
+
+    g.fillStyle = "#192a56";
+    clingTrees.forEach(t => {
+      g.beginPath();
+      g.moveTo(t.x, roof);
+      g.lineTo(t.x + 35 * s, roof - t.h);
+      g.lineTo(t.x + 70 * s, roof);
+      g.fill();
+    });
+
+    g.strokeStyle = "rgba(255,255,255,0.22)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, roof - 135 * s);
+    g.lineTo(cWidth, roof - 135 * s);
+    g.stroke();
+
+    g.fillStyle = "#2f3640";
+    clingPoles.forEach(px => {
+      g.fillRect(px, roof - 150 * s, 10 * s, 150 * s);
+      g.fillRect(px - 20 * s, roof - 140 * s, 40 * s, 6 * s);
+    });
+
+    g.fillStyle = "#2f3542";
+    g.fillRect(0, roof, cWidth, cHeight - roof);
+
+    g.fillStyle = "#ff4757";
+    g.fillRect(0, roof + 20 * s, cWidth, 12 * s);
+    g.fillStyle = "#ced6e0";
+    g.fillRect(0, roof, cWidth, 7 * s);
+
+    const gapOffset = (clingGame.frame * clingGame.speed) % (460 * s);
+    g.fillStyle = "#111";
+    for (let gx = cWidth - gapOffset; gx > -50 * s; gx -= 460 * s) {
+      g.fillRect(gx, roof, 16 * s, cHeight - roof);
+    }
+
+    g.fillStyle = "#feca57";
+    for (let wx = cWidth - (clingGame.frame * clingGame.speed) % (145 * s); wx > -100 * s; wx -= 145 * s) {
+      g.fillRect(wx, roof + 44 * s, 72 * s, 34 * s);
+    }
+
+    clingObstacles.forEach(obs => {
+      if (obs.type === "pantograph") {
+        g.strokeStyle = "#ffa502";
+        g.lineWidth = 3 * s;
+        g.beginPath();
+        g.moveTo(obs.x, obs.y + obs.h);
+        g.lineTo(obs.x + obs.w / 2, obs.y);
+        g.lineTo(obs.x + obs.w, obs.y + obs.h);
+        g.stroke();
+      } else if (obs.type === "beam") {
+        g.fillStyle = "#57606f";
+        g.fillRect(obs.x, obs.y, obs.w, obs.h);
+        g.fillStyle = "#ffa502";
+        g.fillRect(obs.x, obs.y + obs.h - 10 * s, obs.w, 10 * s);
+      } else {
+        g.fillStyle = "#1e272e";
+        g.fillRect(obs.x, obs.y, obs.w, obs.h);
+        g.fillStyle = "#ff3f34";
+        g.fillRect(obs.x + 3 * s, obs.y + 3 * s, obs.w - 6 * s, 7 * s);
+      }
+      g.font = "bold " + Math.max(9, Math.round(11 * s)) + "px sans-serif";
+      g.fillStyle = "#fff";
+      g.fillText(obs.label, obs.x, obs.y - 5 * s);
+    });
+
+    clingBonuses.forEach(b => {
+      g.font = Math.round(22 * s) + "px sans-serif";
+      g.fillText(b.type === "heart" ? "❤️" : "⚡", b.x - 10 * s, b.y + 7 * s);
+    });
+
+    clingParticles.forEach(p => {
+      g.fillStyle = p.color;
+      g.fillRect(p.x, p.y, 3 * s, 3 * s);
+    });
+
+    const duckH = 60 * cfg.duckScale;
+    const curH = clingPlayer.isDucking ? duckH : 60;
+
+    g.save();
+    if (clingPlayer.invuln > 0 && Math.floor(clingPlayer.invuln / 4) % 2 === 0) g.globalAlpha = 0.4;
+    g.save();
+    g.translate(clingPlayer.x, clingPlayer.y);
+    g.scale(s, s);
+    drawHeroSprite(g, cfg.sprite, 0, 0, 44, curH, clingGame.frame, clingPlayer.isDucking);
+    g.restore();
+
+    if (clingPhraseTimer > 0 && clingPhrase) {
+      g.font = "bold " + Math.max(10, Math.round(12 * s)) + "px sans-serif";
+      const tw = g.measureText(clingPhrase).width;
+      const bx = Math.max(4, Math.min(cWidth - tw - 20, clingPlayer.x - 8));
+      const by = Math.max(22, clingPlayer.y - 30);
+      g.fillStyle = "rgba(255,255,255,0.94)";
+      rrect(g, bx, by, tw + 16, 21, 6);
+      g.fill();
+      g.fillStyle = "#111";
+      g.fillText(clingPhrase, bx + 8, by + 15);
+    }
+    g.restore();
+
+    g.font = "800 " + Math.max(11, Math.round(13 * s)) + "px sans-serif";
+    g.textAlign = "left";
+    g.fillStyle = "rgba(255,255,255,0.95)";
+    g.fillText(Math.floor(clingGame.score) + " м", 12, 22);
+    g.font = "600 " + Math.max(10, Math.round(11 * s)) + "px sans-serif";
+    g.fillStyle = "rgba(255,255,255,0.7)";
+    g.fillText("рекорд " + Math.max(clingGame.best, Math.floor(clingGame.score)) + " м", 12, 38);
+    g.textAlign = "right";
+    g.fillStyle = "rgba(255,120,140,0.95)";
+    g.font = "700 " + Math.max(10, Math.round(12 * s)) + "px sans-serif";
+    g.fillText("❤️".repeat(Math.max(0, clingPlayer.hp)), cWidth - 12, 24);
+    g.fillStyle = "rgba(255,255,255,0.8)";
+    g.font = "600 " + Math.max(9, Math.round(10 * s)) + "px sans-serif";
+    g.fillText(CHARACTERS[currentCharKey] ? CHARACTERS[currentCharKey].name : "", cWidth - 12, 40);
+    g.textAlign = "left";
+
+    if (clingGame.state !== "PLAYING") {
+      g.fillStyle = "rgba(8, 10, 22, 0.66)";
+      g.fillRect(0, 0, cWidth, cHeight);
+      g.textAlign = "center";
+      g.fillStyle = "#ffa502";
+      g.font = "900 " + Math.max(20, Math.round(26 * s)) + "px sans-serif";
+      g.fillText("СПАЛИЛИСЬ!", cWidth / 2, cHeight * 0.34);
+      const reasons = {
+        pantograph: "Зацепил токоприемник! 3000 вольт не шутки.",
+        beam: "Не успел пригнуться под контактной сетью!",
+        guard: "Контролер скрутил прямо на крыше вагона!"
+      };
+      g.fillStyle = "#dfe4ea";
+      g.font = "600 " + Math.max(11, Math.round(13 * s)) + "px sans-serif";
+      g.fillText(reasons[clingGame.reason] || "Сорвался с крыши!", cWidth / 2, cHeight * 0.42);
+      g.fillStyle = "#2ed573";
+      g.font = "800 " + Math.max(14, Math.round(17 * s)) + "px sans-serif";
+      g.fillText("Проехали: " + Math.floor(clingGame.score) + " м", cWidth / 2, cHeight * 0.52);
+      g.fillStyle = "rgba(255,255,255,0.75)";
+      g.font = "600 " + Math.max(11, Math.round(12 * s)) + "px sans-serif";
+      g.fillText("Лучший результат: " + clingGame.best + " м", cWidth / 2, cHeight * 0.58);
+      g.fillStyle = "#ffa502";
+      g.font = "800 " + Math.max(12, Math.round(14 * s)) + "px sans-serif";
+      g.fillText("Тап — ещё раз", cWidth / 2, cHeight * 0.68);
+      g.textAlign = "left";
+    }
+  }
+
+  function stepCling(dt) {
+    clingGame.acc += dt;
+    let steps = 0;
+    while (clingGame.acc >= 1 / 60 && steps < 6) {
+      clingUpdate();
+      clingGame.acc -= 1 / 60;
+      steps++;
+    }
+    if (steps === 6) clingGame.acc = 0;
+    drawCling();
+  }
+
+  clingCanvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (clingGame.state !== "PLAYING") { resetCling(); return; }
+    clingTouch = { y: e.clientY, moved: false };
+    if (clingCanvas.setPointerCapture) clingCanvas.setPointerCapture(e.pointerId);
+  });
+
+  clingCanvas.addEventListener("pointermove", (e) => {
+    if (!clingTouch) return;
+    const dy = e.clientY - clingTouch.y;
+    if (!clingTouch.moved && dy < -26) { clingTriggerJump(); clingTouch.moved = true; }
+    if (!clingTouch.moved && dy > 26) { clingSetDuck(true); clingTouch.moved = true; }
+  });
+
+  function clingEndTouch() {
+    if (!clingTouch) return;
+    if (!clingTouch.moved) clingTriggerJump();
+    clingSetDuck(false);
+    clingTouch = null;
+  }
+
+  clingCanvas.addEventListener("pointerup", clingEndTouch);
+  clingCanvas.addEventListener("pointercancel", clingEndTouch);
+
+  const clingJumpBtn = document.getElementById("cling-jump");
+  const clingDuckBtn = document.getElementById("cling-duck");
+
+  clingJumpBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    clingJumpBtn.classList.add("pressed");
+    if (clingGame.state !== "PLAYING") resetCling();
+    else clingTriggerJump();
+  });
+  clingJumpBtn.addEventListener("pointerup", () => clingJumpBtn.classList.remove("pressed"));
+  clingJumpBtn.addEventListener("pointerleave", () => clingJumpBtn.classList.remove("pressed"));
+
+  clingDuckBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    clingSetDuck(true);
+  });
+  clingDuckBtn.addEventListener("pointerup", () => clingSetDuck(false));
+  clingDuckBtn.addEventListener("pointerleave", () => clingSetDuck(false));
+
+  window.addEventListener("keydown", (e) => {
+    if (currentMode !== "cling") return;
+    if (["Space", "ArrowUp", "KeyW"].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) clingTriggerJump();
+    }
+    if (["ArrowDown", "KeyS"].includes(e.code)) {
+      e.preventDefault();
+      clingSetDuck(true);
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    if (currentMode === "cling" && ["ArrowDown", "KeyS"].includes(e.code)) clingSetDuck(false);
+  });
+
   let lastFrameTs = 0;
+
 
   selectCharacter("kvasolya");
   requestAnimationFrame(stepWaveLoop);
