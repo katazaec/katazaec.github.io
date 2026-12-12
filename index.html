@@ -25,11 +25,65 @@
             background: rgba(255, 255, 255, 0.04);
             border: 1px solid rgba(255, 255, 255, 0.12);
             border-radius: 24px;
-            padding: 48px 32px;
-            max-width: 540px;
+            padding: 28px 32px 48px;
+            max-width: 560px;
             width: 100%;
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
             backdrop-filter: blur(12px);
+        }
+        .showcase {
+            position: relative;
+            width: 100%;
+            height: clamp(230px, 34vh, 320px);
+            margin: -8px 0 18px;
+            border-radius: 18px;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 50% 42%, rgba(139, 92, 246, 0.28), transparent 62%),
+                radial-gradient(circle at 50% 100%, rgba(34, 211, 238, 0.14), transparent 55%);
+        }
+        .showcase canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            z-index: 1;
+        }
+        .showcase::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: 10%;
+            width: 42%;
+            height: 12%;
+            transform: translateX(-50%);
+            border-radius: 50%;
+            background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55), transparent 70%);
+            filter: blur(6px);
+            pointer-events: none;
+        }
+        .showcase-note {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 6px;
+            z-index: 2;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: rgba(196, 181, 253, 0.55);
+            pointer-events: none;
+        }
+        .showcase-fail {
+            position: absolute;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-size: 13px;
+            color: #8b93a3;
+            z-index: 2;
         }
         .badge {
             display: inline-block;
@@ -91,14 +145,138 @@
             font-size: 13px;
         }
     </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+        }
+    }
+    </script>
 </head>
 <body>
     <main class="card">
+        <div class="showcase" id="showcase">
+            <canvas id="kiwi-canvas"></canvas>
+            <div class="showcase-fail" id="showcase-fail">3D-модель не загрузилась :(</div>
+            <div class="showcase-note">Катазаец в костюме киви</div>
+        </div>
         <div class="badge">katazaec.github.io</div>
         <h1>я крутой катазаец, скора будет тут сайт</h1>
         <p class="subtitle">Страница уже в сети. Скоро здесь появится основной проект.</p>
         <a class="play" href="game/"><span>Играть</span><span class="arrow">→</span></a>
         <p class="game-note">Прыг-Скок Котозаяц</p>
     </main>
+
+    <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const host = document.getElementById('showcase');
+    const canvas = document.getElementById('kiwi-canvas');
+    const failEl = document.getElementById('showcase-fail');
+
+    let renderer;
+    try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    } catch (e) {
+        failEl.style.display = 'flex';
+        throw e;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
+
+    scene.add(new THREE.HemisphereLight(0xc4b5fd, 0x1e1b4b, 1.1));
+
+    const key = new THREE.DirectionalLight(0xffffff, 2.4);
+    key.position.set(3, 4.5, 5);
+    scene.add(key);
+
+    const rim = new THREE.PointLight(0x8b5cf6, 22, 12, 2);
+    rim.position.set(-3, 1.2, -2.5);
+    scene.add(rim);
+
+    const fill = new THREE.PointLight(0x22d3ee, 10, 12, 2);
+    fill.position.set(2.6, -1.4, 2.2);
+    scene.add(fill);
+
+    let model = null;
+    let baseY = 0;
+    let fit = 1;
+
+    new GLTFLoader().load(
+        '/assets/models/katazaec-qiwi.glb?v=20261207b',
+        (gltf) => {
+            model = gltf.scene;
+            model.traverse((o) => {
+                if (o.isMesh && o.material) {
+                    o.material.side = THREE.FrontSide;
+                    if ('envMapIntensity' in o.material) o.material.envMapIntensity = 0.9;
+                }
+            });
+
+            const box = new THREE.Box3().setFromObject(model);
+            const size = box.getSize(new THREE.Vector3());
+            const center = box.getCenter(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+
+            model.position.sub(center);
+            fit = 2.15 / maxDim;
+            model.scale.setScalar(fit);
+            baseY = (size.y * fit) / 2;
+
+            scene.add(model);
+
+            camera.position.set(0, 0.15, 3.35);
+            camera.lookAt(0, 0.02, 0);
+            resize();
+        },
+        undefined,
+        (err) => {
+            console.warn('[3d] модель:', err);
+            failEl.style.display = 'flex';
+        }
+    );
+
+    function resize() {
+        const w = host.clientWidth || 1;
+        const h = host.clientHeight || 1;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+    }
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(host);
+    resize();
+
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let visible = true;
+    new IntersectionObserver((entries) => {
+        visible = entries[0] && entries[0].isIntersecting;
+    }, { threshold: 0.05 }).observe(host);
+
+    const clock = new THREE.Clock();
+
+    function frame() {
+        requestAnimationFrame(frame);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const t = clock.elapsedTime;
+
+        if (model && visible && !document.hidden) {
+            model.rotation.y += (reduceMotion ? 0.12 : 0.55) * dt;
+            model.position.y = baseY + Math.sin(t * 0.9) * 0.045;
+        }
+        renderer.render(scene, camera);
+    }
+    frame();
+    </script>
+    <script src="music.js?v=20261207b"></script>
 </body>
 </html>
