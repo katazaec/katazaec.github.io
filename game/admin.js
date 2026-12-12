@@ -114,7 +114,6 @@
     if (state.tab === 'visits') return loadVisits();
     if (state.tab === 'leaderboard') return loadLeaderboard();
     if (state.tab === 'profiles') return loadProfiles();
-    if (state.tab === 'daily') return loadDaily();
     if (state.tab === 'tools') return renderTools();
   }
 
@@ -373,148 +372,12 @@
     }
   }
 
-  // ---------- ежедневки ----------
-
-  function fileToJpeg(file, cb) {
-    var url = URL.createObjectURL(file);
-    var img = new Image();
-    img.onload = function () {
-      var max = 900;
-      var w = img.naturalWidth, h = img.naturalHeight;
-      var k = Math.min(1, max / Math.max(w, h));
-      var cw = Math.max(1, Math.round(w * k));
-      var ch = Math.max(1, Math.round(h * k));
-      var cv = document.createElement('canvas');
-      cv.width = cw; cv.height = ch;
-      var cx = cv.getContext('2d');
-      cx.fillStyle = '#fff';
-      cx.fillRect(0, 0, cw, ch);
-      cx.drawImage(img, 0, 0, cw, ch);
-      URL.revokeObjectURL(url);
-      var data = cv.toDataURL('image/jpeg', 0.72);
-      cb(data.slice(data.indexOf(',') + 1));
-    };
-    img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
-    img.src = url;
-  }
-
-  function todayStr() {
-    var d = new Date();
-    var m = String(d.getMonth() + 1).padStart(2, '0');
-    var day = String(d.getDate()).padStart(2, '0');
-    return d.getFullYear() + '-' + m + '-' + day;
-  }
-
-  async function loadDaily() {
-    $('panel').innerHTML = '<div class="empty">Загрузка…</div>';
-    try {
-      var rows = await rpc('admin_daily_list', { pw: pw });
-      var html = '<div class="card">' +
-        '<h3>Добавить / заменить котозайца</h3>' +
-        '<label class="lbl">Дата</label>' +
-        '<input id="dl-day" type="date" value="' + todayStr() + '">' +
-        '<label class="lbl">Заголовок</label>' +
-        '<input id="dl-title" maxlength="80" placeholder="например: Котозаяц дня">' +
-        '<label class="lbl">Подпись</label>' +
-        '<input id="dl-caption" maxlength="200" placeholder="пара слов">' +
-        '<label class="lbl">Картинка (сожмётся до 900px JPEG)</label>' +
-        '<input id="dl-file" type="file" accept="image/*">' +
-        '<div id="dl-prev"></div>' +
-        '<button id="dl-save">Сохранить</button>' +
-        '</div><div class="list" id="dl-list">';
-
-      if (!rows || !rows.length) html += '<div class="empty">Пока ни одного</div>';
-      else rows.forEach(function (d) {
-        var src = 'data:' + (d.mime || 'image/jpeg') + ';base64,' + d.image_b64;
-        html += '<div class="row">' +
-          '<div class="thumb"><img src="' + src + '" alt=""></div>' +
-          '<div class="main">' +
-            '<div class="top"><b>' + esc(d.day) + '</b> ' +
-              (d.visible ? '' : '<span class="tag hide">скрыт</span>') + '</div>' +
-            '<div class="small">' + esc(d.title || '—') + '</div>' +
-            '<div class="muted small">' + esc(d.caption || '') +
-              ' · ' + Math.round(d.image_b64.length * 0.75 / 1024) + ' КБ</div>' +
-          '</div>' +
-          '<div class="acts">' +
-            '<button data-act="hide" data-id="' + esc(d.id) + '" data-day="' + esc(d.day) + '">' +
-              (d.visible ? 'Скрыть' : 'Показать') + '</button>' +
-            '<button data-act="del" data-id="' + esc(d.id) + '" data-day="' + esc(d.day) + '" class="danger">Удалить</button>' +
-          '</div></div>';
-      });
-      html += '</div>';
-      $('panel').innerHTML = html;
-
-      var fileEl = $('dl-file');
-      var prev = $('dl-prev');
-      fileEl.addEventListener('change', function () {
-        prev.innerHTML = '';
-        if (!fileEl.files || !fileEl.files[0]) return;
-        fileToJpeg(fileEl.files[0], function (b64) {
-          if (!b64) return toast('Не удалось прочитать файл', false);
-          prev.innerHTML = '<img class="preview" src="data:image/jpeg;base64,' + b64 + '">';
-        });
-      });
-
-      $('dl-save').addEventListener('click', function () {
-        var f = fileEl.files && fileEl.files[0];
-        if (!f) return toast('Выбери картинку', false);
-        var btn = this;
-        btn.disabled = true;
-        btn.textContent = 'Сжимаю…';
-        fileToJpeg(f, async function (b64) {
-          if (!b64) {
-            btn.disabled = false; btn.textContent = 'Сохранить';
-            return toast('Ошибка файла', false);
-          }
-          btn.textContent = 'Отправляю…';
-          try {
-            await rpc('admin_daily_save', {
-              pw: pw,
-              p_day: $('dl-day').value,
-              p_title: $('dl-title').value.trim(),
-              p_caption: $('dl-caption').value.trim(),
-              p_mime: 'image/jpeg',
-              p_image_b64: b64
-            });
-            toast('Сохранено (' + Math.round(b64.length / 1024) + ' КБ)');
-            loadDaily(); loadCounts();
-          } catch (e) {
-            toast(e.message, false);
-            btn.disabled = false; btn.textContent = 'Сохранить';
-          }
-        });
-      });
-
-      $('dl-list').addEventListener('click', async function (e) {
-        var b = e.target.closest('button');
-        if (!b) return;
-        var id = Number(b.getAttribute('data-id'));
-        var day = b.getAttribute('data-day');
-        var act = b.getAttribute('data-act');
-        try {
-          if (act === 'del') {
-            if (!confirm('Удалить запись за ' + day + '?')) return;
-            var n = await rpc('admin_daily_delete', { pw: pw, ids: [id] });
-            toast('Удалено: ' + n);
-          } else if (act === 'hide') {
-            var isHide = b.textContent === 'Скрыть';
-            await rpc('admin_daily_visible', { pw: pw, ids: [id], p_visible: !isHide });
-            toast(isHide ? 'Скрыто' : 'Показано');
-          }
-          loadDaily(); loadCounts();
-        } catch (err) { toast(err.message, false); }
-      });
-    } catch (e) { errorBox(e); }
-  }
-
   // ---------- инструменты ----------
 
   async function renderTools() {
     $('panel').innerHTML = '<div class="empty">Загрузка…</div>';
     try {
       var c = await rpc('admin_counts', { pw: pw });
-      var daily = 0;
-      try { daily = await rpc('admin_daily_count', { pw: pw }); } catch (e) {}
       var html = '<div class="card">' +
         '<h3>Сводка</h3>' +
         '<div class="grid">' +
@@ -523,7 +386,6 @@
           stat('Визиты', c.visits) +
           stat('Профили', c.profiles) +
           stat('Лидерборд', c.leaderboard) +
-          stat('Ежедневки', daily) +
         '</div>' +
         '<button id="ex-json">Скачать JSON (всё)</button>' +
         '<button id="reload-all" class="ghost">Обновить</button>' +
