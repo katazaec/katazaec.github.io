@@ -613,39 +613,6 @@
   .chat-dots i:nth-child(2) { animation-delay: 0.14s; }
   .chat-dots i:nth-child(3) { animation-delay: 0.28s; }
 
-  .chat-keybar {
-    display: flex;
-    gap: 8px;
-    width: 100%;
-    padding: 8px;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 14px;
-  }
-  .chat-keybar[hidden] { display: none; }
-  .chat-keybar input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    outline: none;
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-    font-size: 14px;
-    padding: 9px 11px;
-    border-radius: 10px;
-  }
-  .chat-keybar input::placeholder { color: rgba(255, 255, 255, 0.55); }
-  .chat-keybar button {
-    border: none;
-    border-radius: 10px;
-    padding: 0 16px;
-    font-size: 13px;
-    font-weight: 800;
-    background: #2ed573;
-    color: #10201a;
-    cursor: pointer;
-  }
-
   .chat-inputbar {
     display: flex;
     gap: 8px;
@@ -696,25 +663,6 @@
     font-size: 11px;
     color: rgba(255, 255, 255, 0.62);
   }
-  .chat-key-toggle {
-    border: none;
-    background: transparent;
-    color: var(--chat-accent);
-    font-size: 11px;
-    font-weight: 800;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    cursor: pointer;
-    padding: 2px 4px;
-  }
-  .chat-key-status {
-    width: 100%;
-    padding: 0 4px;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.55);
-  }
-  .chat-key-status.ok { color: #7dffb0; }
-
   @keyframes chatIdle {
     0%, 100% { transform: translateY(0) rotate(-1.2deg) scale(1); }
     50% { transform: translateY(-7px) rotate(1.2deg) scale(1.012); }
@@ -864,11 +812,6 @@
 
     <div class="chat-log" id="chat-log" aria-live="polite"></div>
 
-    <div class="chat-keybar" id="chat-keybar" hidden>
-      <input id="chat-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="gsk_... вставь сюда">
-      <button type="button" id="chat-key-save">ОК</button>
-    </div>
-
     <form class="chat-inputbar" id="chat-form" autocomplete="off">
       <input id="chat-input" type="text" maxlength="300" enterkeyhint="send" placeholder="Скажи коротко...">
       <button type="submit" class="chat-send" id="chat-send" aria-label="Отправить">→</button>
@@ -876,9 +819,8 @@
 
     <div class="chat-hint">
       <span>Одна реплика — до 8 слов. Enter — отправить.</span>
-      <button type="button" class="chat-key-toggle" id="chat-key-toggle">ключ</button>
+      <span>ключ Groq — в базе Supabase</span>
     </div>
-    <div class="chat-key-status" id="chat-key-status">ключа нет — вставь Groq key</div>
   </div>
 </div>
 
@@ -2282,13 +2224,14 @@
   });
 
   // ===== Говорящие апёздолы: краткий чат с характером =====
+  // Ключ Groq живёт в Supabase (таблица app_secrets), клиент дёргает RPC chat_start/chat_poll.
   const CHAT_STORE_KEY = "kotoz_chat_v1";
-  const CHAT_KEY_STORAGE = "kotoz_groq_key";
-  const CHAT_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+  const CHAT_RPC_URL = "https://ymonkybgynldjzrkojjz.supabase.co";
+  const CHAT_RPC_KEY = "sb_publishable_H40oOMqaC1aQFI3b3tCvCA_2HPuup4T";
   const CHAT_MODELS = ["qwen/qwen3.8-27b", "openai/gpt-oss-20b", "openai/gpt-oss-120b"];
   const CHAT_HISTORY_LIMIT = 24;
   const CHAT_CONTEXT_LIMIT = 12;
-  const CHAT_MAX_TOKENS = 64;
+  const CHAT_POLL_TIMEOUT_MS = 45000;
 
   const CHAT_PROMPTS = {
     kvasolya: "Ты Квасоля — наглый уличный кот, охраняешь сосиску и считаешь её своей. Стиль: ворчливо, дерзко, коротко, с «мур-мяу» и «моя сосиска». Формат: одна реплика, максимум 8 слов. Без эмодзи, звёздочек и пояснений. Только русский.\nПримеры:\nПользователь: привет\nКвасоля: Че надо? Сосиску не трогай.\nПользователь: ты милый\nКвасоля: Мур-мяу, я не милый, я голодный.\nНе выходи из роли. Не говори, что ты ИИ.",
@@ -2304,11 +2247,6 @@
   const chatCharEl = document.getElementById("chat-char");
   const chatCharImgEl = document.getElementById("chat-char-img");
   const chatParticlesEl = document.getElementById("chat-particles");
-  const chatKeybarEl = document.getElementById("chat-keybar");
-  const chatKeyInputEl = document.getElementById("chat-key-input");
-  const chatKeySaveEl = document.getElementById("chat-key-save");
-  const chatKeyToggleEl = document.getElementById("chat-key-toggle");
-  const chatKeyStatusEl = document.getElementById("chat-key-status");
 
   let chatBusy = false;
   let chatReqId = 0;
@@ -2348,20 +2286,92 @@
     try { localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(chatStore)); } catch (e) {}
   }
 
-  function chatKeyLoad() {
-    try { return (localStorage.getItem(CHAT_KEY_STORAGE) || "").trim(); } catch (e) { return ""; }
+  function chatRpcConfig() {
+    const cfg = window.KOTOZ_SUPABASE || {};
+    return {
+      url: (cfg.url || CHAT_RPC_URL).replace(/\/+$/, ""),
+      key: cfg.anonKey || CHAT_RPC_KEY
+    };
   }
 
-  function chatRefreshKeybar() {
-    const has = !!chatKeyLoad();
-    chatKeyStatusEl.textContent = has ? "ключ на месте" : "ключа нет — вставь Groq key";
-    chatKeyStatusEl.classList.toggle("ok", has);
-    chatKeyInputEl.placeholder = has ? "заменить ключ (gsk_...)" : "gsk_... вставь сюда";
+  async function chatRpc(name, params, signal) {
+    const cfg = chatRpcConfig();
+    const res = await fetch(cfg.url + "/rest/v1/rpc/" + name, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": cfg.key,
+        "Authorization": "Bearer " + cfg.key
+      },
+      body: JSON.stringify(params || {}),
+      signal: signal
+    });
+    const text = await res.text().catch(() => "");
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) {}
+    if (!res.ok) {
+      const err = new Error("RPC " + name + " " + res.status);
+      err.status = res.status;
+      err.body = text;
+      throw err;
+    }
+    return data;
   }
 
-  function chatOpenKeybar(focus) {
-    chatKeybarEl.hidden = false;
-    if (focus) chatKeyInputEl.focus();
+  function chatSleep(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal && signal.aborted) return reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+      const t = setTimeout(resolve, ms);
+      if (signal) {
+        signal.addEventListener("abort", () => {
+          clearTimeout(t);
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        }, { once: true });
+      }
+    });
+  }
+
+  function chatPickReply(payload) {
+    let data = null;
+    try { data = typeof payload === "string" ? JSON.parse(payload) : payload; } catch (e) {}
+    const txt = data && data.choices && data.choices[0] &&
+      data.choices[0].message && data.choices[0].message.content;
+    return txt && String(txt).trim() ? String(txt) : "";
+  }
+
+  async function chatComplete(prompt, messages, signal) {
+    const wire = [{ role: "system", content: prompt }].concat(messages);
+    let lastErr = null;
+    for (let mi = 0; mi < CHAT_MODELS.length; mi++) {
+      const model = CHAT_MODELS[mi];
+      const reqId = await chatRpc("chat_start", { p_model: model, p_messages: wire }, signal);
+      if (!reqId) throw new Error("chat_start вернул пусто");
+
+      let waited = 0;
+      let delay = 300;
+      while (waited < CHAT_POLL_TIMEOUT_MS) {
+        await chatSleep(delay, signal);
+        const resp = await chatRpc("chat_poll", { p_id: reqId }, signal);
+        if (!resp || typeof resp.status !== "number") {
+          waited += delay;
+          delay = Math.min(900, delay + 120);
+          continue;
+        }
+        if (resp.status === 200) {
+          const reply = chatPickReply(resp.body);
+          if (reply) return reply;
+          lastErr = new Error("empty");
+          break;
+        }
+        const err = new Error("Groq HTTP " + resp.status);
+        err.groqStatus = resp.status;
+        err.body = resp.body || "";
+        lastErr = err;
+        if (resp.status === 404 || (resp.status === 400 && /model/i.test(err.body))) break;
+        throw err;
+      }
+    }
+    throw lastErr || new Error("timeout");
   }
 
   const chatTypingRow = document.createElement("div");
@@ -2471,68 +2481,33 @@
     return t;
   }
 
-  async function chatGroq(key, prompt, messages, signal) {
-    let lastErr = null;
-    for (let i = 0; i < CHAT_MODELS.length; i++) {
-      const model = CHAT_MODELS[i];
-      let res;
-      try {
-        res = await fetch(CHAT_ENDPOINT, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + key
-          },
-          body: JSON.stringify((function () {
-            const payload = {
-              model: model,
-              messages: [{ role: "system", content: prompt }].concat(messages),
-              temperature: 0.95,
-              top_p: 0.9,
-              max_tokens: model.indexOf("gpt-oss") === 0 ? 256 : CHAT_MAX_TOKENS,
-              presence_penalty: 0.4,
-              frequency_penalty: 0.3
-            };
-            if (model.indexOf("gpt-oss") === 0) payload.reasoning_effort = "low";
-            return payload;
-          })()),
-          signal: signal
-        });
-      } catch (e) {
-        if (e && e.name === "AbortError") throw e;
-        lastErr = e;
-        break;
-      }
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        const txt = data && data.choices && data.choices[0] &&
-          data.choices[0].message && data.choices[0].message.content;
-        if (txt && String(txt).trim()) return String(txt);
-        lastErr = new Error("empty");
-        continue;
-      }
-      const body = await res.text().catch(() => "");
-      const err = new Error("HTTP " + res.status);
-      err.status = res.status;
-      err.body = body;
-      lastErr = err;
-      if (res.status === 404) continue;
-      if (res.status === 400 && /model/i.test(body)) continue;
-      break;
+  function chatErrorText(e) {
+    const body = String((e && e.body) || "").toLowerCase();
+    if (body.indexOf("chat_start") >= 0 || body.indexOf("chat_poll") >= 0 ||
+        body.indexOf("could not find the function") >= 0 || body.indexOf("pgrst202") >= 0 ||
+        body.indexOf("pg_net") >= 0 || body.indexOf("http_post") >= 0 || body.indexOf('schema "net"') >= 0) {
+      return "Чат ещё не настроен: включи pg_net и выполни game/chat-schema.sql в SQL Editor, потом chat_set_key.";
     }
-    throw lastErr || new Error("request failed");
+    if (body.indexOf("groq key not set") >= 0) {
+      return "Ключ Groq в базе не задан. Выполни select public.chat_set_key('gsk_...') в SQL Editor.";
+    }
+    if (body.indexOf("rate limit") >= 0 || body.indexOf("hourly limit") >= 0) {
+      return "Слишком много реплик. Подожди минуту.";
+    }
+    if (e && e.groqStatus) {
+      if (e.groqStatus === 401 || e.groqStatus === 403) {
+        return "Groq не принял ключ из базы. Обнови его через chat_set_key.";
+      }
+      if (e.groqStatus === 429) return "Groq просит подождать. Секунд десять.";
+      return "Groq ответил " + e.groqStatus + ". Попробуй ещё раз.";
+    }
+    return "Связь пропала. Попробуй ещё раз.";
   }
 
   async function chatSend() {
     const text = chatInputEl.value.replace(/\s+/g, " ").trim().slice(0, 300);
     if (!text) return;
     if (chatBusy) { chatPulse("shake"); return; }
-    const key = chatKeyLoad();
-    if (!key) {
-      chatBubble("system", "Для болтовни нужен Groq API key. Он хранится только на этом устройстве.", true);
-      chatOpenKeybar(true);
-      return;
-    }
 
     const charKey = currentCharKey;
     const st = chatStore[charKey];
@@ -2554,7 +2529,7 @@
 
     try {
       const context = st.messages.filter(m => m.role === "user" || m.role === "assistant").slice(-CHAT_CONTEXT_LIMIT);
-      const replyRaw = await chatGroq(key, CHAT_PROMPTS[charKey], context, chatAbort.signal);
+      const replyRaw = await chatComplete(CHAT_PROMPTS[charKey], context, chatAbort.signal);
       if (myId !== chatReqId) return;
       const reply = chatTidy(replyRaw);
       if (!reply) throw new Error("empty");
@@ -2574,16 +2549,7 @@
       if (myId !== chatReqId) return;
       showTyping(false);
       if (e && e.name === "AbortError") return;
-      if (e && (e.status === 401 || e.status === 403)) {
-        chatBubble("system", "Groq не принял ключ. Открой «ключ» и вставь действующий gsk_….", true);
-        chatOpenKeybar(false);
-      } else if (e && e.status === 429) {
-        chatBubble("system", "Слишком часто. Подожди пару секунд.", true);
-      } else if (e && e.status) {
-        chatBubble("system", "Groq ответил " + e.status + ". Попробуй ещё раз.", true);
-      } else {
-        chatBubble("system", "Связь пропала. Попробуй ещё раз.", true);
-      }
+      chatBubble("system", chatErrorText(e), true);
     } finally {
       if (myId === chatReqId) {
         chatBusy = false;
@@ -2599,34 +2565,6 @@
     chatSend();
   });
 
-  chatKeySaveEl.addEventListener("click", () => {
-    const v = chatKeyInputEl.value.trim();
-    try {
-      if (v) localStorage.setItem(CHAT_KEY_STORAGE, v);
-      else localStorage.removeItem(CHAT_KEY_STORAGE);
-    } catch (e) {}
-    chatKeyInputEl.value = "";
-    chatRefreshKeybar();
-    if (v) {
-      chatBubble("system", "Ключ сохранён. Погнали.", true);
-      chatPulse("talk");
-      chatBurst(5);
-    }
-  });
-
-  chatKeyInputEl.addEventListener("keydown", e => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      chatKeySaveEl.click();
-    }
-  });
-
-  chatKeyToggleEl.addEventListener("click", () => {
-    chatKeybarEl.hidden = !chatKeybarEl.hidden;
-    if (!chatKeybarEl.hidden) chatKeyInputEl.focus();
-  });
-
-  chatRefreshKeybar();
   renderChat();
 
   let lastFrameTs = 0;

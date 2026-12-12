@@ -90,3 +90,27 @@ window.KOTOZ_SUPABASE = {
 Пароль хранится хешем (bcrypt) в `public.admin_config`; в коде страницы его нет.
 Клиенту доступны только RPC-функции, и каждая требует пароль.
 
+
+## Чат «Апёздолы» (ключ Groq в базе)
+
+Ключ Groq не хранится ни в коде, ни в localStorage — только в таблице `public.app_secrets`
+внутри Postgres. Клиент вызывает RPC, а запрос в Groq уходит из базы через `pg_net`.
+
+1. Dashboard → Database → Extensions → включи **pg_net**.
+2. Выполни `game/chat-schema.sql` целиком (SQL Editor → New query → Run).
+3. Задай ключ (только из SQL Editor, клиенту эта функция недоступна):
+   ```sql
+   select public.chat_set_key('gsk_...');
+   ```
+4. Проверка: в игре открой режим «Апёздолы» и отправь реплику.
+
+Что внутри:
+
+- `chat_start(p_model, p_messages)` — валидирует запрос, считает лимит (30/мин, 400/час),
+  читает ключ и делает `net.http_post` в Groq. Клиенту возвращает только `request_id`.
+- `chat_poll(p_id)` — отдаёт `status` и тело ответа из `net._http_response`.
+- `chat_set_key(p_key)` — `security definer`, execute у `anon`/`authenticated` отозван.
+- `app_secrets` и `chat_rate` — RLS, доступ у клиентов отозван полностью.
+
+Лимит общий на весь сайт: анонимный ключ Supabase публичный, поэтому RPC доступен всем.
+Ключ Groq при этом наружу не уходит — его видит только Postgres.
