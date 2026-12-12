@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Симулятор (8000 фраз): Квасоля, Йосул, Катазаец и Нацуки + Волна</title>
+<title>Симулятор (8000 фраз): Квасоля, Йосул, Катазаец и Нацуки + Волна + Зацеперы</title>
 <style>
   * {
     box-sizing: border-box;
@@ -86,7 +86,7 @@
     border: none;
     padding: 9px 6px;
     border-radius: 10px;
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 800;
     color: rgba(255, 255, 255, 0.85);
     background: transparent;
@@ -330,6 +330,27 @@
     border-radius: 8px;
   }
 
+  #cling-view {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+  }
+
+  #cling-view .wave-canvas-box {
+    height: 380px;
+    background: rgba(4, 8, 24, 0.35);
+  }
+
+  #cling-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: pointer;
+  }
+
   #wave-view {
     display: none;
     width: 100%;
@@ -406,6 +427,7 @@
   <div class="mode-switch">
     <button class="mode-btn active" id="btn-mode-clicker">Симулятор тыков</button>
     <button class="mode-btn" id="btn-mode-wave">Волна + Кормёжка + Броски</button>
+    <button class="mode-btn" id="btn-mode-cling">Зацеперы</button>
   </div>
 
   <div class="char-tabs">
@@ -468,6 +490,15 @@
     </div>
     <div class="wave-hint">
       Нажми на персонажа, чтобы покормить! Зажми и потяни, чтобы кинуть в волны!
+    </div>
+  </div>
+
+  <div id="cling-view">
+    <div class="wave-canvas-box">
+      <canvas id="cling-canvas"></canvas>
+    </div>
+    <div class="wave-hint">
+      Все четверо зацепились за поезд! Тапай по каждому — держись и перепрыгивай препятствия. Тап по пустому месту подтягивает всех.
     </div>
   </div>
 </div>
@@ -610,8 +641,10 @@
   const particlesBg = document.getElementById("particles-bg");
   const btnModeClicker = document.getElementById("btn-mode-clicker");
   const btnModeWave = document.getElementById("btn-mode-wave");
+  const btnModeCling = document.getElementById("btn-mode-cling");
   const clickerView = document.getElementById("clicker-view");
   const waveView = document.getElementById("wave-view");
+  const clingView = document.getElementById("cling-view");
   const tabBtns = document.querySelectorAll(".tab-btn");
 
   const stat1Label = document.getElementById("stat1-label");
@@ -680,27 +713,36 @@
 
   function switchMode(mode) {
     currentMode = mode;
+    [btnModeClicker, btnModeWave, btnModeCling].forEach(b => b.classList.remove("active"));
+    clickerView.style.display = "none";
+    waveView.style.display = "none";
+    clingView.style.display = "none";
+
     if (mode === "clicker") {
       btnModeClicker.classList.add("active");
-      btnModeWave.classList.remove("active");
       clickerView.style.display = "flex";
-      waveView.style.display = "none";
       stat1Label.textContent = "Всего тыков";
       stat2Label.textContent = "Комбо";
-    } else {
+    } else if (mode === "wave") {
       btnModeWave.classList.add("active");
-      btnModeClicker.classList.remove("active");
-      clickerView.style.display = "none";
       waveView.style.display = "flex";
       stat1Label.textContent = "Покормлено раз";
       stat2Label.textContent = "Бросков";
       resizeWaveCanvas();
+    } else {
+      btnModeCling.classList.add("active");
+      clingView.style.display = "flex";
+      stat1Label.textContent = "Дистанция";
+      stat2Label.textContent = "Рекорд";
+      resizeCling();
+      if (!cling.started) resetCling();
     }
     updateUI();
   }
 
   btnModeClicker.addEventListener("click", () => switchMode("clicker"));
   btnModeWave.addEventListener("click", () => switchMode("wave"));
+  btnModeCling.addEventListener("click", () => switchMode("cling"));
 
   function spawnFloatingText(x, y, text) {
     const el = document.createElement("div");
@@ -767,9 +809,12 @@
     if (currentMode === "clicker") {
       totalClicksEl.textContent = stats[currentCharKey].toLocaleString("ru-RU");
       comboValEl.textContent = "x" + combo;
-    } else {
+    } else if (currentMode === "wave") {
       totalClicksEl.textContent = fedStats[currentCharKey].toLocaleString("ru-RU");
       comboValEl.textContent = throwCount.toLocaleString("ru-RU");
+    } else {
+      totalClicksEl.textContent = Math.floor(cling.distance / 10).toLocaleString("ru-RU") + " м";
+      comboValEl.textContent = Math.floor(cling.best / 10).toLocaleString("ru-RU") + " м";
     }
 
     const pct = Math.round(meterValue);
@@ -873,6 +918,7 @@
 
   window.addEventListener("resize", () => {
     if (currentMode === "wave") resizeWaveCanvas();
+    if (currentMode === "cling") resizeCling();
   });
 
   function getWaveHeight(x, t) {
@@ -982,9 +1028,18 @@
   waveCanvas.addEventListener("pointerup", releaseRider);
   waveCanvas.addEventListener("pointercancel", releaseRider);
 
-  function stepWaveLoop() {
+  function stepWaveLoop(ts) {
+    const now = ts || performance.now();
+    const rawDt = lastFrameTs ? (now - lastFrameTs) / 1000 : 0.016;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    lastFrameTs = now;
+
     waveTime += 0.025;
-    if (currentMode === "wave") {
+    if (currentMode === "cling") {
+      if (!cling.started) resetCling();
+      stepCling(dt);
+      drawCling();
+    } else if (currentMode === "wave") {
       wCtx.clearRect(0, 0, wWidth, wHeight);
 
       wCtx.beginPath();
@@ -1111,6 +1166,400 @@
     }
     requestAnimationFrame(stepWaveLoop);
   }
+
+
+  const clingCanvas = document.getElementById("cling-canvas");
+  const clingCtx = clingCanvas.getContext("2d");
+  const CLING_KEYS = ["kvasolya", "yosul", "katazaec", "natsuki"];
+
+  let cWidth = 360;
+  let cHeight = 380;
+
+  const cling = {
+    started: false,
+    over: false,
+    distance: 0,
+    best: (function () {
+      try { return parseFloat(localStorage.getItem("cling_best") || "0") || 0; }
+      catch (err) { return 0; }
+    })(),
+    speed: 115,
+    spawnTimer: 1.1,
+    phraseTimer: 2,
+    uiTimer: 0,
+    shake: 0,
+    obstacleGap: 0,
+    riders: [],
+    obstacles: [],
+    sparks: []
+  };
+
+  function clingRoofY() {
+    return cHeight * 0.66;
+  }
+
+  function clingRiderX(i) {
+    return cWidth * 0.16 + i * (cWidth * 0.68 / 3);
+  }
+
+  function resetCling() {
+    cling.started = true;
+    cling.over = false;
+    cling.distance = 0;
+    cling.speed = 115;
+    cling.spawnTimer = 1.1;
+    cling.phraseTimer = 1.8;
+    cling.uiTimer = 0;
+    cling.shake = 0;
+    cling.obstacles.length = 0;
+    cling.sparks.length = 0;
+    cling.riders = CLING_KEYS.map((key, i) => ({
+      key: key,
+      grip: 100,
+      dy: 0,
+      vy: 0,
+      alive: true,
+      falling: 0,
+      hitFlash: 0
+    }));
+    updateUI();
+  }
+
+  function resizeCling() {
+    const rect = clingCanvas.parentElement.getBoundingClientRect();
+    cWidth = Math.max(280, rect.width || 360);
+    cHeight = Math.max(300, rect.height || 380);
+    clingCanvas.width = cWidth;
+    clingCanvas.height = cHeight;
+  }
+
+  function clingSparks(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      cling.sparks.push({
+        x: x, y: y,
+        vx: (Math.random() - 0.5) * 260,
+        vy: -Math.random() * 220,
+        life: 1
+      });
+    }
+  }
+
+  function clingTap(clientX, clientY) {
+    const rect = clingCanvas.getBoundingClientRect();
+    const px = (clientX - rect.left) * (cWidth / rect.width);
+    const py = (clientY - rect.top) * (cHeight / rect.height);
+
+    if (cling.over) {
+      resetCling();
+      return;
+    }
+
+    let bestI = -1;
+    let bestD = 1e9;
+    cling.riders.forEach((r, i) => {
+      if (!r.alive) return;
+      const x = clingRiderX(i);
+      const y = clingRoofY() - 20 - r.dy;
+      const d = Math.hypot(px - x, py - y);
+      if (d < bestD) { bestD = d; bestI = i; }
+    });
+
+    if (bestI >= 0 && bestD < 52) {
+      const r = cling.riders[bestI];
+      r.grip = Math.min(100, r.grip + 22);
+      if (r.dy <= 0.5) r.vy = -355;
+      const cfg = CHARACTERS[r.key];
+      const word = cfg.popWords[Math.floor(Math.random() * cfg.popWords.length)];
+      spawnFloatingText(clientX, clientY, word);
+      speechBubbleEl.textContent = getRandomPhrase(r.key);
+      clingSparks(clingRiderX(bestI), clingRoofY() - 18 - r.dy, 5);
+    } else {
+      cling.riders.forEach(r => {
+        if (r.alive) r.grip = Math.min(100, r.grip + 6);
+      });
+      spawnFloatingText(clientX, clientY, "ДЕРЖИСЬ!");
+    }
+  }
+
+  clingCanvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    clingTap(e.clientX, e.clientY);
+  });
+
+  function stepCling(dt) {
+    if (!cling.started) return;
+
+    if (!cling.over) {
+      cling.speed = Math.min(430, 115 + cling.distance * 0.018);
+      cling.distance += cling.speed * dt;
+
+      cling.spawnTimer -= dt;
+      if (cling.spawnTimer <= 0) {
+        cling.obstacles.push({
+          x: cWidth + 34,
+          w: 24,
+          h: 30 + Math.random() * 22,
+          dead: false
+        });
+        cling.spawnTimer = Math.max(0.62, 1.55 - cling.distance / 900) + Math.random() * 0.55;
+      }
+
+      cling.riders.forEach((r, i) => {
+        if (!r.alive) return;
+
+        r.grip -= (4.4 + cling.speed * 0.016) * dt;
+        if (r.hitFlash > 0) r.hitFlash -= dt * 3;
+
+        if (r.dy > 0 || r.vy < 0) {
+          r.dy += r.vy * dt;
+          r.vy += 950 * dt;
+          if (r.dy <= 0) { r.dy = 0; r.vy = 0; }
+        }
+
+        if (r.grip <= 0) {
+          r.grip = 0;
+          r.alive = false;
+          cling.over = true;
+          r.falling = 0.001;
+          cling.shake = 1;
+          if (cling.distance > cling.best) {
+            cling.best = cling.distance;
+            try { localStorage.setItem("cling_best", String(cling.best)); } catch (err) {}
+          }
+          updateUI();
+        }
+      });
+
+      for (let i = cling.obstacles.length - 1; i >= 0; i--) {
+        const o = cling.obstacles[i];
+        o.x -= cling.speed * dt;
+        if (o.x < -60) { cling.obstacles.splice(i, 1); continue; }
+        if (o.dead) continue;
+
+        cling.riders.forEach((r, idx) => {
+          if (!r.alive) return;
+          const rx = clingRiderX(idx);
+          if (r.dy > 22) return;
+          if (Math.abs(rx - o.x) < o.w * 0.5 + 15) {
+            r.grip = Math.max(0, r.grip - 26);
+            r.hitFlash = 1;
+            o.dead = true;
+            clingSparks(rx, clingRoofY() - 10, 9);
+            cling.shake = Math.min(1, cling.shake + 0.5);
+            if (r.grip <= 0) {
+              r.alive = false;
+              cling.over = true;
+              r.falling = 0.001;
+              if (cling.distance > cling.best) {
+                cling.best = cling.distance;
+                try { localStorage.setItem("cling_best", String(cling.best)); } catch (err) {}
+              }
+              updateUI();
+            }
+          }
+        });
+      }
+
+      cling.phraseTimer -= dt;
+      if (cling.phraseTimer <= 0) {
+        cling.phraseTimer = 2.2 + Math.random() * 1.8;
+        const alive = cling.riders.filter(r => r.alive);
+        if (alive.length) {
+          const k = alive[Math.floor(Math.random() * alive.length)].key;
+          speechBubbleEl.textContent = getRandomPhrase(k);
+        }
+      }
+
+      cling.uiTimer += dt;
+      if (cling.uiTimer > 0.15) { cling.uiTimer = 0; updateUI(); }
+    } else {
+      cling.riders.forEach(r => {
+        if (!r.alive && r.falling > 0 && r.falling < 1) r.falling += dt * 1.6;
+      });
+    }
+
+    if (cling.shake > 0) cling.shake = Math.max(0, cling.shake - dt * 2.4);
+
+    for (let i = cling.sparks.length - 1; i >= 0; i--) {
+      const sp = cling.sparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 620 * dt;
+      sp.life -= dt * 1.8;
+      if (sp.life <= 0) cling.sparks.splice(i, 1);
+    }
+  }
+
+  function drawCling() {
+    const g = clingCtx;
+    const roof = clingRoofY();
+    g.clearRect(0, 0, cWidth, cHeight);
+
+    g.save();
+    if (cling.shake > 0) {
+      g.translate((Math.random() - 0.5) * 6 * cling.shake, (Math.random() - 0.5) * 5 * cling.shake);
+    }
+
+    const sky = g.createLinearGradient(0, 0, 0, cHeight);
+    sky.addColorStop(0, "rgba(16, 22, 58, 0.75)");
+    sky.addColorStop(0.55, "rgba(46, 52, 110, 0.4)");
+    sky.addColorStop(1, "rgba(6, 10, 26, 0.75)");
+    g.fillStyle = sky;
+    g.fillRect(-10, -10, cWidth + 20, cHeight + 20);
+
+    g.fillStyle = "rgba(255, 255, 255, 0.9)";
+    g.beginPath();
+    g.arc(cWidth * 0.82, cHeight * 0.13, 15, 0, Math.PI * 2);
+    g.fill();
+
+    const par = (cling.distance * 0.16) % 64;
+    g.fillStyle = "rgba(255, 255, 255, 0.10)";
+    for (let i = -1; i < cWidth / 64 + 2; i++) {
+      const bx = i * 64 - par;
+      const bh = cHeight * (0.10 + ((i * 37) % 5) * 0.03);
+      g.fillRect(bx, roof - bh, 44, bh);
+    }
+
+    const railY = cHeight * 0.9;
+    const off = (cling.distance * 1.4) % 46;
+    g.strokeStyle = "rgba(255, 255, 255, 0.22)";
+    g.lineWidth = 3;
+    for (let x = -off - 46; x < cWidth + 46; x += 46) {
+      g.beginPath();
+      g.moveTo(x, railY - 16);
+      g.lineTo(x + 20, railY + 12);
+      g.stroke();
+    }
+    g.strokeStyle = "rgba(255, 255, 255, 0.4)";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, railY - 10);
+    g.lineTo(cWidth, railY - 10);
+    g.stroke();
+
+    const trainLeft = -6;
+    const trainW = cWidth + 12;
+    const bodyH = cHeight * 0.18;
+    const grad = g.createLinearGradient(0, roof, 0, roof + bodyH);
+    grad.addColorStop(0, "#e9edf4");
+    grad.addColorStop(0.5, "#b9c4d6");
+    grad.addColorStop(1, "#7d8aa3");
+    g.fillStyle = grad;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(trainLeft, roof, trainW, bodyH, 14);
+    else g.rect(trainLeft, roof, trainW, bodyH);
+    g.fill();
+
+    g.fillStyle = "#ff9f2e";
+    g.fillRect(trainLeft + 6, roof + bodyH - 12, trainW - 12, 7);
+
+    g.fillStyle = "rgba(40, 70, 120, 0.85)";
+    for (let i = 0; i < 5; i++) {
+      g.beginPath();
+      if (g.roundRect) g.roundRect(cWidth * 0.12 + i * cWidth * 0.17, roof + 12, cWidth * 0.11, bodyH * 0.42, 5);
+      else g.rect(cWidth * 0.12 + i * cWidth * 0.17, roof + 12, cWidth * 0.11, bodyH * 0.42);
+      g.fill();
+    }
+
+    const wheelY = railY - 12;
+    for (let i = 0; i < 4; i++) {
+      const wx = cWidth * 0.12 + i * cWidth * 0.26 + off * 0.5;
+      g.fillStyle = "#2b3044";
+      g.beginPath();
+      g.arc(wx, wheelY, 12, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#9aa4b8";
+      g.beginPath();
+      g.arc(wx, wheelY, 5, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    cling.obstacles.forEach(o => {
+      if (o.dead) return;
+      const x = o.x - o.w / 2;
+      g.fillStyle = "#ff9f1a";
+      g.fillRect(x, roof - o.h, o.w, o.h);
+      g.fillStyle = "#3a2a10";
+      for (let sy = roof - o.h + 4; sy < roof - 4; sy += 12) {
+        g.fillRect(x + 2, sy, o.w - 4, 5);
+      }
+      g.fillStyle = "rgba(255,255,255,0.75)";
+      g.fillRect(x + o.w * 0.3, roof - o.h - 4, o.w * 0.4, 4);
+    });
+
+    cling.riders.forEach((r, i) => {
+      const x = clingRiderX(i);
+      const y = roof - 20 - r.dy + (r.falling > 0 ? r.falling * r.falling * 260 : 0);
+      const alpha = r.falling > 0 ? Math.max(0, 1 - r.falling) : 1;
+
+      g.save();
+      g.globalAlpha = alpha;
+
+      g.beginPath();
+      g.arc(x, y, 21, 0, Math.PI * 2);
+      g.closePath();
+      g.save();
+      g.clip();
+      const img = loadedImages[r.key];
+      if (img && img.complete) g.drawImage(img, x - 21, y - 21, 42, 42);
+      g.restore();
+
+      g.lineWidth = 3;
+      g.strokeStyle = r.hitFlash > 0 ? "#ff4757" : (r.grip < 30 ? "#ff9f43" : "rgba(255,255,255,0.92)");
+      g.stroke();
+
+      const barW = 34;
+      const barX = x - barW / 2;
+      const barY = roof - 6;
+      g.fillStyle = "rgba(0,0,0,0.55)";
+      g.fillRect(barX, barY, barW, 5);
+      const pct = Math.max(0, Math.min(100, r.grip)) / 100;
+      g.fillStyle = pct > 0.55 ? "#2ed573" : (pct > 0.28 ? "#ffa502" : "#ff4757");
+      g.fillRect(barX, barY, barW * pct, 5);
+
+      g.restore();
+    });
+
+    cling.sparks.forEach(sp => {
+      g.globalAlpha = Math.max(0, sp.life);
+      g.fillStyle = "#ffe08a";
+      g.beginPath();
+      g.arc(sp.x, sp.y, 3 * sp.life, 0, Math.PI * 2);
+      g.fill();
+    });
+    g.globalAlpha = 1;
+
+    g.fillStyle = "rgba(255,255,255,0.95)";
+    g.font = "800 16px 'Segoe UI', Roboto, sans-serif";
+    g.textAlign = "left";
+    g.fillText(Math.floor(cling.distance / 10) + " м", 14, 26);
+
+    g.font = "700 12px 'Segoe UI', Roboto, sans-serif";
+    g.textAlign = "right";
+    g.fillStyle = "rgba(255,255,255,0.75)";
+    g.fillText("рекорд " + Math.floor(cling.best / 10) + " м", cWidth - 14, 26);
+
+    if (cling.over) {
+      g.fillStyle = "rgba(5, 8, 20, 0.62)";
+      g.fillRect(0, 0, cWidth, cHeight);
+      g.textAlign = "center";
+      g.fillStyle = "#fff";
+      g.font = "900 26px 'Segoe UI', Roboto, sans-serif";
+      g.fillText("СОРВАЛСЯ!", cWidth / 2, cHeight * 0.40);
+      g.font = "800 18px 'Segoe UI', Roboto, sans-serif";
+      g.fillText("Дистанция: " + Math.floor(cling.distance / 10) + " м", cWidth / 2, cHeight * 0.50);
+      g.font = "600 14px 'Segoe UI', Roboto, sans-serif";
+      g.fillStyle = "rgba(255,255,255,0.8)";
+      g.fillText("Рекорд: " + Math.floor(cling.best / 10) + " м", cWidth / 2, cHeight * 0.56);
+      g.fillStyle = "#2ed573";
+      g.font = "800 16px 'Segoe UI', Roboto, sans-serif";
+      g.fillText("Тап — заново", cWidth / 2, cHeight * 0.66);
+    }
+
+    g.restore();
+  }
+
+  let lastFrameTs = 0;
 
   selectCharacter("kvasolya");
   requestAnimationFrame(stepWaveLoop);
