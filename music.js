@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var SRC = '/assets/music/cake-race.mp3';
+  var SRC = '/assets/music/cake-race.mp3?v=20261207d';
   var VOLUME = 0.28;
   var MUTE_KEY = 'site_music_muted';
   var POS_KEY = 'site_music_pos';

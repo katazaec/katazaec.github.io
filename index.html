@@ -145,14 +145,6 @@
             font-size: 13px;
         }
     </style>
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
-            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
-        }
-    }
-    </script>
 </head>
 <body>
     <main class="card">
@@ -168,115 +160,144 @@
         <p class="game-note">Прыг-Скок Котозаяц</p>
     </main>
 
-    <script type="module">
-    import * as THREE from 'three';
-    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    <script src="/assets/vendor/three.min.js?v=20261207d"></script>
+    <script src="/assets/vendor/GLTFLoader.js?v=20261207d"></script>
+    <script src="/assets/vendor/RoomEnvironment.js?v=20261207d"></script>
+    <script>
+    (function () {
+        var host = document.getElementById('showcase');
+        var canvas = document.getElementById('kiwi-canvas');
+        var failEl = document.getElementById('showcase-fail');
+        var noteEl = host.querySelector('.showcase-note');
 
-    const host = document.getElementById('showcase');
-    const canvas = document.getElementById('kiwi-canvas');
-    const failEl = document.getElementById('showcase-fail');
-
-    let renderer;
-    try {
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    } catch (e) {
-        failEl.style.display = 'flex';
-        throw e;
-    }
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
-
-    scene.add(new THREE.HemisphereLight(0xc4b5fd, 0x1e1b4b, 1.1));
-
-    const key = new THREE.DirectionalLight(0xffffff, 2.4);
-    key.position.set(3, 4.5, 5);
-    scene.add(key);
-
-    const rim = new THREE.PointLight(0x8b5cf6, 22, 12, 2);
-    rim.position.set(-3, 1.2, -2.5);
-    scene.add(rim);
-
-    const fill = new THREE.PointLight(0x22d3ee, 10, 12, 2);
-    fill.position.set(2.6, -1.4, 2.2);
-    scene.add(fill);
-
-    let model = null;
-    let baseY = 0;
-    let fit = 1;
-
-    new GLTFLoader().load(
-        '/assets/models/katazaec-qiwi.glb?v=20261207b',
-        (gltf) => {
-            model = gltf.scene;
-            model.traverse((o) => {
-                if (o.isMesh && o.material) {
-                    o.material.side = THREE.FrontSide;
-                    if ('envMapIntensity' in o.material) o.material.envMapIntensity = 0.9;
-                }
-            });
-
-            const box = new THREE.Box3().setFromObject(model);
-            const size = box.getSize(new THREE.Vector3());
-            const center = box.getCenter(new THREE.Vector3());
-            const maxDim = Math.max(size.x, size.y, size.z) || 1;
-
-            model.position.sub(center);
-            fit = 2.15 / maxDim;
-            model.scale.setScalar(fit);
-            baseY = (size.y * fit) / 2;
-
-            scene.add(model);
-
-            camera.position.set(0, 0.15, 3.35);
-            camera.lookAt(0, 0.02, 0);
-            resize();
-        },
-        undefined,
-        (err) => {
-            console.warn('[3d] модель:', err);
+        function fail(why) {
+            console.warn('[3d]', why);
             failEl.style.display = 'flex';
+            if (noteEl) noteEl.style.display = 'none';
         }
-    );
 
-    function resize() {
-        const w = host.clientWidth || 1;
-        const h = host.clientHeight || 1;
-        renderer.setSize(w, h, false);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-    }
+        if (!window.THREE || !THREE.GLTFLoader) return fail('three.js не загрузился');
 
-    const ro = new ResizeObserver(resize);
-    ro.observe(host);
-    resize();
+        var renderer;
+        try {
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        } catch (e) { return fail(e); }
 
-    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let visible = true;
-    new IntersectionObserver((entries) => {
-        visible = entries[0] && entries[0].isIntersecting;
-    }, { threshold: 0.05 }).observe(host);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.25;
+        renderer.outputEncoding = THREE.sRGBEncoding;
 
-    const clock = new THREE.Clock();
+        var scene = new THREE.Scene();
+        var camera = new THREE.PerspectiveCamera(38, 1, 0.05, 50);
+        camera.position.set(0, 0.12, 3.4);
+        camera.lookAt(0, 0, 0);
 
-    function frame() {
-        requestAnimationFrame(frame);
-        const dt = Math.min(clock.getDelta(), 0.05);
-        const t = clock.elapsedTime;
+        try {
+            var pmrem = new THREE.PMREMGenerator(renderer);
+            scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+        } catch (e) { console.warn('[3d] env:', e); }
 
-        if (model && visible && !document.hidden) {
-            model.rotation.y += (reduceMotion ? 0.12 : 0.55) * dt;
-            model.position.y = baseY + Math.sin(t * 0.9) * 0.045;
+        scene.add(new THREE.HemisphereLight(0xdcd6ff, 0x2a2350, 1.5));
+        scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+
+        var key = new THREE.DirectionalLight(0xffffff, 3.2);
+        key.position.set(2.5, 4, 5);
+        scene.add(key);
+
+        var back = new THREE.DirectionalLight(0xb794ff, 2.2);
+        back.position.set(-3, 2.5, -4);
+        scene.add(back);
+
+        var rim = new THREE.PointLight(0x22d3ee, 26, 14, 2);
+        rim.position.set(2.8, -1.2, 2.4);
+        scene.add(rim);
+
+        var model = null;
+        var modelY = 0;
+        var spin = 0.55;
+
+        new THREE.GLTFLoader().load(
+            '/assets/models/katazaec-qiwi.glb?v=20261207d',
+            function (gltf) {
+                model = gltf.scene;
+                model.traverse(function (o) {
+                    if (!o.isMesh) return;
+                    if (!o.geometry.getAttribute('normal')) o.geometry.computeVertexNormals();
+                    var m = o.material;
+                    if (!m) return;
+                    m.side = THREE.DoubleSide;
+                    if (m.metalness !== undefined) m.metalness = 0.18;
+                    if (m.roughness !== undefined) m.roughness = Math.max(0.5, m.roughness);
+                    m.envMapIntensity = 1.1;
+                    m.needsUpdate = true;
+                });
+
+                var box = new THREE.Box3().setFromObject(model);
+                var size = box.getSize(new THREE.Vector3());
+                var center = box.getCenter(new THREE.Vector3());
+                var maxDim = Math.max(size.x, size.y, size.z) || 1;
+                var fit = 2.0 / maxDim;
+
+                model.position.set(-center.x, -center.y, -center.z);
+                model.scale.setScalar(fit);
+                modelY = 0;
+
+                scene.add(model);
+
+                var h = size.y * fit;
+                var dist = (h / 2) / Math.tan((38 * Math.PI / 180) / 2) * 1.28;
+                camera.position.set(0, h * 0.06, Math.max(2.6, dist));
+                camera.lookAt(0, 0, 0);
+
+                if (noteEl) noteEl.textContent = 'Катазаец в костюме киви — крутится сам';
+                resize();
+            },
+            function (ev) {
+                if (noteEl && ev && ev.total) {
+                    noteEl.textContent = 'загружаю 3D… ' + Math.round(ev.loaded / ev.total * 100) + '%';
+                }
+            },
+            function (err) { fail(err); }
+        );
+
+        function resize() {
+            var w = host.clientWidth || 1;
+            var h = host.clientHeight || 1;
+            renderer.setSize(w, h, false);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
         }
-        renderer.render(scene, camera);
-    }
-    frame();
+
+        if (window.ResizeObserver) new ResizeObserver(resize).observe(host);
+        window.addEventListener('resize', resize);
+        resize();
+
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce) spin = 0.12;
+
+        var visible = true;
+        if (window.IntersectionObserver) {
+            new IntersectionObserver(function (en) {
+                visible = !!(en[0] && en[0].isIntersecting);
+            }, { threshold: 0.05 }).observe(host);
+        }
+
+        var clock = new THREE.Clock();
+        function frame() {
+            requestAnimationFrame(frame);
+            var dt = Math.min(clock.getDelta(), 0.05);
+            var t = clock.elapsedTime;
+            if (model && visible && !document.hidden) {
+                model.rotation.y += spin * dt;
+                model.position.y = modelY + Math.sin(t * 0.9) * 0.04;
+            }
+            renderer.render(scene, camera);
+        }
+        frame();
+    })();
     </script>
-    <script src="music.js?v=20261207b"></script>
+    </script>
+    <script src="/music.js?v=20261207e"></script>
 </body>
 </html>
