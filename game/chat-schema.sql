@@ -51,6 +51,15 @@ create table if not exists public.chat_rate (
 alter table public.chat_rate enable row level security;
 revoke all on public.chat_rate from anon, authenticated;
 
+-- выданные request_id: chat_poll отдаёт ответ только по ним и только один раз
+create table if not exists public.chat_requests (
+  id bigint primary key,
+  created_at timestamptz not null default now()
+);
+
+alter table public.chat_requests enable row level security;
+revoke all on public.chat_requests from anon, authenticated;
+
 -- ---------- отправка запроса в Groq ----------
 
 create or replace function public.chat_start(p_model text, p_messages jsonb)
@@ -97,6 +106,7 @@ begin
   end if;
 
   delete from public.chat_rate where ts < now() - interval '15 minutes';
+  delete from public.chat_requests where created_at < now() - interval '10 minutes';
   select count(*) into v_recent from public.chat_rate where ts > now() - interval '1 minute';
   if v_recent >= 30 then
     raise exception 'rate limit';
@@ -137,6 +147,7 @@ begin
     timeout_milliseconds := 30000
   ) into v_id;
 
+  insert into public.chat_requests(id) values (v_id);
   return v_id;
 end $$;
 
@@ -154,13 +165,16 @@ as $$
 declare
   r record;
 begin
-  select status_code, content into r
-  from net._http_response
-  where id = p_id;
+  select h.status_code, h.content into r
+  from public.chat_requests q
+  join net._http_response h on h.id = q.id
+  where q.id = p_id;
 
   if not found then
     return null;
   end if;
+
+  delete from public.chat_requests where id = p_id;
 
   return jsonb_build_object(
     'status', r.status_code,
