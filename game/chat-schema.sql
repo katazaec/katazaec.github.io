@@ -132,7 +132,7 @@ begin
     'messages', p_messages,
     'temperature', 0.95,
     'top_p', 0.9,
-    'max_tokens', case when p_model like 'openai/gpt-oss%' then 256 else 64 end,
+    'max_tokens', case when p_model like 'openai/gpt-oss%' then 320 else 220 end,
     'presence_penalty', 0.4,
     'frequency_penalty', 0.3
   );
