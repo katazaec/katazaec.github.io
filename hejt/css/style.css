@@ -40,7 +40,9 @@ button {
   padding: calc(10px + var(--safe-t)) calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l));
 }
 #hud.visible { opacity: 1; }
-#hud button, #hud #joystick-zone { pointer-events: auto; }
+#hud button, #hud #joystick-zone, #hud .potion-slot { pointer-events: auto; }
+
+.joystick { position: relative; }
 
 .hud-top {
   position: absolute;
