@@ -552,20 +552,3 @@ button {
   .potion-slot { width: 40px; height: 40px; }
   .menu-grid { gap: 9px; }
 }
-
-
-/* mdui@2 integration */
-.menu-wrap.md-card-pad { padding: 28px; gap: 18px; }
-.menu-grid mdui-button, .menu-grid .menu-btn-mdui { width: 100%; height: 56px; --shape-corner: 20px; font-weight: 700; }
-.menu-grid .wide { grid-column: span 2; }
-.sheet-head mdui-button-icon { color: rgb(var(--mdui-color-on-surface)); }
-.sheet-title { flex: 1; }
-.sheet-coins { margin-left: auto; }
-#boss-name { color: rgb(var(--mdui-color-error)); }
-#boss-fill { background: rgb(var(--mdui-color-error)); }
-#hud-hp-fill { background: rgb(var(--mdui-color-primary)); }
-#hud-xp-fill { background: rgb(var(--mdui-color-tertiary)); }
-.potion-slot { background: rgb(var(--mdui-color-surface-container-high)); border: 1px solid rgb(var(--mdui-color-outline-variant)); }
-.action-btn.attack { background: rgb(var(--mdui-color-primary)); color: rgb(var(--mdui-color-on-primary)); border: none; }
-.action-btn.dodge { background: rgb(var(--mdui-color-secondary-container)); color: rgb(var(--mdui-color-on-secondary-container)); border: none; }
-.screen-dialog::part(panel) { border-radius: 28px; }

@@ -1,16 +1,15 @@
-<!doctype html>
-<html lang="ru" class="mdui-theme-auto">
+<!DOCTYPE html>
+<html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#1d1b20">
-  <title>Квасоля: Битва с Хейтом</title>
-  <link rel="stylesheet" href="https://unpkg.com/mdui@2/mdui.css">
-  <script src="https://unpkg.com/mdui@2/mdui.global.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
-  <link rel="stylesheet" href="css/md3-tokens.css">
-  <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Квасоля: Битва с Хейтом</title>
+<link rel="stylesheet" href="css/md3-tokens.css">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -18,37 +17,34 @@
 <div id="hud">
   <div class="hud-top">
     <div class="hud-left">
-      <div class="hud-avatar"><span id="hud-level">1</span></div>
+      <div class="hud-avatar">К</div>
       <div class="hud-bars">
         <div class="hud-hp"><div id="hud-hp-fill"></div></div>
         <div class="hud-xp"><div id="hud-xp-fill"></div></div>
       </div>
       <div class="hud-meta">
+        <span id="hud-level">Ур. 1</span>
         <span id="hud-hp-text">100 / 100</span>
-        <span id="hud-name">Квасоля</span>
       </div>
     </div>
     <div class="hud-center">
-      <mdui-chip id="hud-world" elevated>Мир 1</mdui-chip>
-      <mdui-chip id="hud-coins" elevated icon="toll">0</mdui-chip>
+      <span id="hud-wave">Мир 1 · Волна 1 / 5</span>
+      <span id="hud-coins">0 монет</span>
     </div>
-    <mdui-button-icon id="btn-pause" icon="pause" style="color:rgb(var(--mdui-color-on-surface));"></mdui-button-icon>
+    <button id="btn-pause" class="icon-btn" aria-label="Пауза">II</button>
   </div>
 
   <div id="boss-bar">
-    <div id="boss-name">Босс</div>
+    <div id="boss-name">БОСС</div>
     <div class="boss-track"><div id="boss-fill"></div></div>
   </div>
 
   <div class="hud-bottom">
-    <div id="joystick-zone" class="joystick">
-      <div id="joystick-base">
-        <div id="joystick-knob"></div>
-      </div>
+    <div class="joystick" id="joystick-zone">
+      <div id="joystick-base"><div id="joystick-knob"></div></div>
     </div>
-
     <div class="hud-right">
-      <div class="potions" id="potion-slots">
+      <div class="potions">
         <div class="potion-slot" data-potion="0" data-potion-id="heal" data-name="Хил">
           <span class="potion-key">1</span><span class="potion-icon heal">+</span><span class="potion-count">0</span>
         </div>
@@ -56,15 +52,15 @@
           <span class="potion-key">2</span><span class="potion-icon rage">!</span><span class="potion-count">0</span>
         </div>
         <div class="potion-slot" data-potion="2" data-potion-id="shield" data-name="Щит">
-          <span class="potion-key">3</span><span class="potion-icon shield">O</span><span class="potion-count">0</span>
+          <span class="potion-key">3</span><span class="potion-icon shield">◈</span><span class="potion-count">0</span>
         </div>
         <div class="potion-slot" data-potion="3" data-potion-id="turbo" data-name="Турбо">
-          <span class="potion-key">4</span><span class="potion-icon turbo">&gt;</span><span class="potion-count">0</span>
+          <span class="potion-key">4</span><span class="potion-icon turbo">»</span><span class="potion-count">0</span>
         </div>
       </div>
       <div class="action-buttons">
-        <mdui-fab id="btn-dodge" variant="surface" icon="directions_run" style="width:64px;height:64px;"></mdui-fab>
-        <mdui-fab id="btn-attack" icon="sports_mma" style="width:96px;height:96px;"></mdui-fab>
+        <button id="btn-dodge" class="action-btn dodge" aria-label="Уклонение">K</button>
+        <button id="btn-attack" class="action-btn attack" aria-label="Атака">J</button>
       </div>
     </div>
   </div>
@@ -72,98 +68,121 @@
 
 <div id="toast-container"></div>
 
-<section id="scr-loading" class="screen active">
+<div class="screen" id="scr-loading">
   <div class="loading-box">
     <div class="bean-spinner"></div>
-    <div class="loading-text">Квасоля разминается...</div>
+    <div class="loading-text">Загружаем Квасолю...</div>
     <div class="loading-track"><div id="loading-fill"></div></div>
   </div>
-</section>
+</div>
 
-<section id="scr-menu" class="screen">
-  <mdui-card variant="filled" class="menu-wrap md-card-pad">
+<div class="screen" id="scr-menu">
+  <div class="menu-wrap">
     <div class="brand">
       <div class="brand-title">КВАСОЛЯ</div>
       <div class="brand-sub">Битва с Хейтом</div>
     </div>
     <div class="menu-stats">
-      <mdui-chip elevated icon="toll"><span id="menu-coins">0</span></mdui-chip>
-      <mdui-chip elevated icon="military_tech">ур. <span id="menu-level">1</span></mdui-chip>
+      <div class="stat-pill"><span class="stat-label">Монеты</span><span id="menu-coins">0</span></div>
+      <div class="stat-pill"><span class="stat-label">Уровень</span><span id="menu-level">1</span></div>
     </div>
     <div class="menu-grid">
-      <mdui-button variant="filled" id="menu-play" icon="play_arrow" class="menu-btn-mdui wide">ИГРАТЬ</mdui-button>
-      <mdui-button variant="tonal" id="menu-shop" icon="storefront" class="menu-btn-mdui">МАГАЗИН</mdui-button>
-      <mdui-button variant="tonal" id="menu-map" icon="map" class="menu-btn-mdui">КАРТА</mdui-button>
-      <mdui-button variant="tonal" id="menu-weapons" icon="swords" class="menu-btn-mdui">ОРУЖИЕ</mdui-button>
-      <mdui-button variant="tonal" id="menu-customize" icon="brush" class="menu-btn-mdui">КАСТОМИЗАЦИЯ</mdui-button>
+      <button id="menu-play" class="menu-btn primary">
+        <span class="menu-btn-title">В БОЙ</span>
+        <span class="menu-btn-sub">Выбрать мир</span>
+      </button>
+      <button id="menu-shop" class="menu-btn">
+        <span class="menu-btn-title">Магазин</span>
+        <span class="menu-btn-sub">Улучшения и отряд</span>
+      </button>
+      <button id="menu-weapons" class="menu-btn">
+        <span class="menu-btn-title">Оружие</span>
+        <span class="menu-btn-sub">40 предметов</span>
+      </button>
+      <button id="menu-customize" class="menu-btn">
+        <span class="menu-btn-title">Спрайты</span>
+        <span class="menu-btn-sub">Свои картинки</span>
+      </button>
+      <button id="menu-map" class="menu-btn wide">
+        <span class="menu-btn-title">Карта миров</span>
+        <span class="menu-btn-sub">10 миров · 10 боссов</span>
+      </button>
     </div>
-    <div class="menu-hint">WASD / стрелки · J / мышь — атака · E — рывок · 1-4 — зелья · P — пауза</div>
-  </mdui-card>
-</section>
+    <div class="menu-hint">Свайп слева — движение · J — атака · K — уклонение · 1-4 — зелья</div>
+  </div>
+</div>
 
-<section id="scr-shop" class="screen">
-  <mdui-card variant="filled" class="sheet">
+<div class="screen" id="scr-shop">
+  <div class="sheet">
     <div class="sheet-head">
-      <mdui-button-icon id="shop-back" icon="arrow_back"></mdui-button-icon>
+      <button id="shop-back" class="back-btn">Назад</button>
       <div class="sheet-title">Магазин</div>
-      <mdui-chip elevated icon="toll" class="sheet-coins" id="shop-coins">0</mdui-chip>
+      <div class="sheet-coins" id="shop-coins">0 монет</div>
     </div>
     <div class="sheet-body" id="shop-body"></div>
-  </mdui-card>
-</section>
+  </div>
+</div>
 
-<section id="scr-map" class="screen">
-  <mdui-card variant="filled" class="sheet">
+<div class="screen" id="scr-map">
+  <div class="sheet">
     <div class="sheet-head">
-      <mdui-button-icon id="map-back" icon="arrow_back"></mdui-button-icon>
+      <button id="map-back" class="back-btn">Назад</button>
       <div class="sheet-title">Карта миров</div>
-      <mdui-chip elevated icon="toll" class="sheet-coins" id="map-coins">0</mdui-chip>
+      <div class="sheet-coins" id="map-coins">0 монет</div>
     </div>
     <div class="sheet-body" id="map-body"></div>
-  </mdui-card>
-</section>
+  </div>
+</div>
 
-<section id="scr-weapons" class="screen">
-  <mdui-card variant="filled" class="sheet">
+<div class="screen" id="scr-weapons">
+  <div class="sheet">
     <div class="sheet-head">
-      <mdui-button-icon id="weapons-back" icon="arrow_back"></mdui-button-icon>
-      <div class="sheet-title">Оружие</div>
-      <mdui-chip elevated icon="toll" class="sheet-coins" id="weapons-coins">0</mdui-chip>
+      <button id="weapons-back" class="back-btn">Назад</button>
+      <div class="sheet-title">Арсенал</div>
+      <div class="sheet-coins" id="weapons-coins">0 монет</div>
     </div>
     <div class="sheet-body" id="weapons-body"></div>
-  </mdui-card>
-</section>
+  </div>
+</div>
 
-<section id="scr-customize" class="screen">
-  <mdui-card variant="filled" class="sheet">
+<div class="screen" id="scr-customize">
+  <div class="sheet">
     <div class="sheet-head">
-      <mdui-button-icon id="customize-back" icon="arrow_back"></mdui-button-icon>
-      <div class="sheet-title">Кастомизация спрайтов</div>
+      <button id="customize-back" class="back-btn">Назад</button>
+      <div class="sheet-title">Свои спрайты</div>
+      <div class="sheet-coins"></div>
     </div>
     <div class="sheet-body" id="customize-body"></div>
-  </mdui-card>
-</section>
+  </div>
+</div>
 
-<mdui-dialog id="scr-pause" class="screen-dialog" close-on-overlay-click="false">
-  <div slot="headline">Пауза</div>
-  <div slot="description">Квасоля передохнёт пару секунд.</div>
-  <mdui-button slot="action" variant="tonal" id="pause-menu">В меню</mdui-button>
-  <mdui-button slot="action" variant="filled" id="pause-resume">Продолжить</mdui-button>
-</mdui-dialog>
+<div class="screen" id="scr-pause">
+  <div class="dialog">
+    <div class="dialog-title">Пауза</div>
+    <button id="pause-resume" class="menu-btn primary">Продолжить</button>
+    <button id="pause-menu" class="menu-btn">В меню</button>
+  </div>
+</div>
 
-<mdui-dialog id="scr-victory" class="screen-dialog" close-on-overlay-click="false">
-  <div slot="headline" id="victory-title">Победа!</div>
-  <div slot="description" id="victory-stats"></div>
-  <mdui-button slot="action" variant="tonal" id="victory-menu">В меню</mdui-button>
-  <mdui-button slot="action" variant="filled" id="victory-next">Следующий мир</mdui-button>
-</mdui-dialog>
+<div class="screen" id="scr-victory">
+  <div class="dialog">
+    <div class="dialog-kicker">Мир зачищен</div>
+    <div class="dialog-title" id="victory-title"></div>
+    <div class="dialog-stats" id="victory-stats"></div>
+    <button id="victory-next" class="menu-btn primary">Следующий мир</button>
+    <button id="victory-menu" class="menu-btn">В меню</button>
+  </div>
+</div>
 
-<mdui-dialog id="scr-defeat" class="screen-dialog" close-on-overlay-click="false">
-  <div slot="headline">Поражение</div>
-  <div slot="description" id="defeat-stats">Хейт оказался сильнее... на этот раз.</div>
-  <mdui-button slot="action" variant="tonal" id="defeat-menu">В меню</mdui-button>
-  <mdui-button slot="action" variant="filled" id="defeat-retry">Заново</mdui-button>
-</mdui-dialog>
+<div class="screen" id="scr-defeat">
+  <div class="dialog">
+    <div class="dialog-kicker">Квасоля повержен</div>
+    <div class="dialog-title">Хейт победил</div>
+    <div class="dialog-stats" id="defeat-stats"></div>
+    <button id="defeat-retry" class="menu-btn primary">Ещё раз</button>
+    <button id="defeat-menu" class="menu-btn">В меню</button>
+  </div>
+</div>
 
 <script type="module" src="js/main.js"></script>
 </body>

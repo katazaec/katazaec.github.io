@@ -65,10 +65,7 @@ export class UIManager {
     for (const key in this.screens) {
       const el = this.screens[key];
       if (!el) continue;
-      const isDialog = el.tagName && el.tagName.toLowerCase() === 'mdui-dialog';
-      const active = key === name || (name === 'map' && key === 'menu');
-      if (isDialog) { el.open = active; }
-      else { el.classList.toggle('active', active); }
+      el.classList.toggle('active', key === name || (name === 'map' && key === 'menu'));
     }
     const inGame = name === 'game';
     this.hud.classList.toggle('visible', inGame);
@@ -76,10 +73,7 @@ export class UIManager {
 
   hideAll() {
     for (const key in this.screens) {
-      const el = this.screens[key];
-      if (!el) continue;
-      if (el.tagName && el.tagName.toLowerCase() === 'mdui-dialog') el.open = false;
-      else el.classList.remove('active');
+      if (this.screens[key]) this.screens[key].classList.remove('active');
     }
     this.hud.classList.remove('visible');
   }
@@ -335,11 +329,9 @@ export class UIManager {
   showVictory(stats) {
     $('victory-title').textContent = stats.worldName;
     $('victory-stats').innerHTML = `
-      <div style="display:flex;flex-direction:column;gap:10px;padding:8px 0;">
-        <mdui-chip elevated icon="skull">Убито хейтеров: ${stats.kills}</mdui-chip>
-        <mdui-chip elevated icon="toll">Собрано монет: ${stats.coins}</mdui-chip>
-        <mdui-chip elevated icon="timer">Время: ${stats.time}s</mdui-chip>
-      </div>`;
+      <div>Убито хейтеров: <b>${stats.kills}</b></div>
+      <div>Собрано монет: <b>${stats.coins}</b></div>
+      <div>Время: <b>${stats.time}s</b></div>`;
     const nextExists = stats.worldIndex < WORLDS.length - 1;
     $('victory-next').style.display = nextExists ? '' : 'none';
     this.show('victory');
@@ -347,11 +339,9 @@ export class UIManager {
 
   showDefeat(stats) {
     $('defeat-stats').innerHTML = `
-      <div style="display:flex;flex-direction:column;gap:10px;padding:8px 0;">
-        <mdui-chip elevated icon="flag">Дошёл до: Мир ${stats.worldIndex + 1}, волна ${stats.wave}</mdui-chip>
-        <mdui-chip elevated icon="skull">Убито: ${stats.kills}</mdui-chip>
-        <mdui-chip elevated icon="toll">Монет сохранено: ${stats.coins}</mdui-chip>
-      </div>`;
+      <div>Дошёл до: <b>Мир ${stats.worldIndex + 1}, волна ${stats.wave}</b></div>
+      <div>Убито: <b>${stats.kills}</b></div>
+      <div>Монет сохранено: <b>${stats.coins}</b></div>`;
     this.show('defeat');
   }
 }
