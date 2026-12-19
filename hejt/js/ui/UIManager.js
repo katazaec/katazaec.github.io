@@ -1,8 +1,8 @@
-import { UPGRADES, POTIONS } from '../config/shop.js?v=20261218i';
-import { COMPANIONS, companionLevelCost, companionStats } from '../config/companions.js?v=20261218i';
-import { WEAPONS } from '../config/weapons.js?v=20261218i';
-import { WORLDS, worldUnlockCost } from '../config/worlds.js?v=20261218i';
-import { SPRITE_KEYS, SPRITE_DEFS } from '../core/assets.js?v=20261218i';
+import { UPGRADES, POTIONS } from '../config/shop.js?v=20261218j';
+import { COMPANIONS, companionLevelCost, companionStats } from '../config/companions.js?v=20261218j';
+import { WEAPONS } from '../config/weapons.js?v=20261218j';
+import { WORLDS, worldUnlockCost } from '../config/worlds.js?v=20261218j';
+import { SPRITE_KEYS, SPRITE_DEFS } from '../core/assets.js?v=20261218j';
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,6 +38,10 @@ export class UIManager {
     $('weapons-back').addEventListener('click', () => g.backToMenu());
     $('customize-back').addEventListener('click', () => g.backToMenu());
 
+    $('music-toggle').addEventListener('click', () => { g.audio.toggleMusic(); this.syncMusic(); });
+    $('pause-music').addEventListener('click', () => { g.audio.toggleMusic(); this.syncMusic(); });
+    this.syncMusic();
+
     $('btn-pause').addEventListener('click', () => g.pause());
     $('pause-resume').addEventListener('click', () => g.resume());
     $('pause-menu').addEventListener('click', () => g.quitToMenu());
@@ -61,7 +65,18 @@ export class UIManager {
     return action;
   }
 
+  syncMusic() {
+    const on = !!this.game.audio.musicOn;
+    const st = $('music-toggle-state');
+    if (st) st.textContent = on ? 'Вкл' : 'Выкл';
+    const mt = $('music-toggle');
+    if (mt) mt.classList.toggle('off', !on);
+    const pm = $('pause-music');
+    if (pm) pm.textContent = 'Музыка: ' + (on ? 'вкл' : 'выкл');
+  }
+
   show(name) {
+    if (name === 'menu' || name === 'pause') this.syncMusic();
     for (const key in this.screens) {
       const el = this.screens[key];
       if (!el) continue;

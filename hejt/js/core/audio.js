@@ -5,6 +5,8 @@ export class AudioSynth {
     this.enabled = true;
     this.bgm = null;
     this.bgmStarted = false;
+    this.musicOn = true;
+    try { this.musicOn = localStorage.getItem('hejt_music_off') !== '1'; } catch (e) {}
   }
 
   init() {
@@ -23,6 +25,16 @@ export class AudioSynth {
   }
 
   startBgm() {
+    if (!this.musicOn) return;
+    if (this.bgm) {
+      if (!this.bgm.paused) return;
+      this.bgmStarted = true;
+      try {
+        const p = this.bgm.play();
+        if (p && p.catch) p.catch(() => { this.bgmStarted = false; });
+      } catch (e) { this.bgmStarted = false; }
+      return;
+    }
     if (this.bgmStarted) return;
     this.bgmStarted = true;
     try {
@@ -34,7 +46,24 @@ export class AudioSynth {
       if (p && p.catch) p.catch(() => { this.bgmStarted = false; });
     } catch (e) {
       this.bgmStarted = false;
+      this.bgm = null;
     }
+  }
+
+  setMusic(on) {
+    this.musicOn = !!on;
+    try { localStorage.setItem('hejt_music_off', this.musicOn ? '0' : '1'); } catch (e) {}
+    if (this.musicOn) {
+      this.startBgm();
+    } else {
+      if (this.bgm) { try { this.bgm.pause(); } catch (e) {} }
+      this.bgmStarted = false;
+    }
+  }
+
+  toggleMusic() {
+    this.setMusic(!this.musicOn);
+    return this.musicOn;
   }
 
   now() {

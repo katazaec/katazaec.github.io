@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Квасоля: Битва с Хейтом</title>
 <link rel="stylesheet" href="css/md3-tokens.css">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261218j">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -85,6 +85,7 @@
     <div class="menu-stats">
       <div class="stat-pill"><span class="stat-label">Монеты</span><span id="menu-coins">0</span></div>
       <div class="stat-pill"><span class="stat-label">Уровень</span><span id="menu-level">1</span></div>
+      <button id="music-toggle" class="stat-pill music-toggle" aria-label="Включить или выключить музыку"><span class="stat-label">Музыка</span><span id="music-toggle-state">Вкл</span></button>
     </div>
     <div class="menu-grid">
       <button id="menu-play" class="menu-btn primary">
@@ -160,6 +161,7 @@
   <div class="dialog">
     <div class="dialog-title">Пауза</div>
     <button id="pause-resume" class="menu-btn primary">Продолжить</button>
+    <button id="pause-music" class="menu-btn">Музыка: вкл</button>
     <button id="pause-menu" class="menu-btn">В меню</button>
   </div>
 </div>
@@ -184,6 +186,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=20261218i"></script>
+<script type="module" src="js/main.js?v=20261218j"></script>
 </body>
 </html>

@@ -552,3 +552,7 @@ button {
   .potion-slot { width: 40px; height: 40px; }
   .menu-grid { gap: 9px; }
 }
+
+.music-toggle { cursor: pointer; color: var(--on-surface); font: inherit; font-weight: 700; }
+.music-toggle:active { background: var(--surface-3); }
+.music-toggle.off { color: var(--on-surface-var); opacity: 0.75; }
