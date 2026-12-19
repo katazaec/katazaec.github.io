@@ -84,6 +84,7 @@ class Game {
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     window.addEventListener('touchstart', unlock, { passive: true });
+    try { if (window.mdui && window.mdui.setColorScheme) window.mdui.setColorScheme('#7C5CFF'); } catch (e) {}
     this._boot();
   }
 

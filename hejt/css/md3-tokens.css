@@ -1,44 +1,59 @@
 :root {
-  --accent: #d0bcff;
-  --accent-strong: color-mix(in srgb, var(--accent) 82%, #000);
-  --accent-dim: color-mix(in srgb, var(--accent) 26%, transparent);
+  --md-sys-color-primary: rgb(var(--mdui-color-primary));
+  --md-sys-color-on-primary: rgb(var(--mdui-color-on-primary));
+  --md-sys-color-primary-container: rgb(var(--mdui-color-primary-container));
+  --md-sys-color-on-primary-container: rgb(var(--mdui-color-on-primary-container));
+  --md-sys-color-secondary: rgb(var(--mdui-color-secondary));
+  --md-sys-color-secondary-container: rgb(var(--mdui-color-secondary-container));
+  --md-sys-color-surface: rgb(var(--mdui-color-surface));
+  --md-sys-color-surface-container-low: rgb(var(--mdui-color-surface-container-low));
+  --md-sys-color-surface-container: rgb(var(--mdui-color-surface-container));
+  --md-sys-color-surface-container-high: rgb(var(--mdui-color-surface-container-high));
+  --md-sys-color-surface-container-highest: rgb(var(--mdui-color-surface-container-highest));
+  --md-sys-color-on-surface: rgb(var(--mdui-color-on-surface));
+  --md-sys-color-on-surface-variant: rgb(var(--mdui-color-on-surface-variant));
+  --md-sys-color-outline: rgb(var(--mdui-color-outline));
+  --md-sys-color-outline-variant: rgb(var(--mdui-color-outline-variant));
+  --md-sys-color-error: rgb(var(--mdui-color-error));
+  --md-sys-color-tertiary: rgb(var(--mdui-color-tertiary));
 
-  --bg: #0b0a10;
-  --surface: #131218;
-  --surface-1: #1b1a22;
-  --surface-2: #23222c;
-  --surface-3: #2d2c37;
-
-  --on-surface: #e7e1ee;
-  --on-surface-var: #b9b3c4;
-  --outline: #48454f;
-  --outline-var: #34313b;
-
-  --primary: var(--accent);
-  --on-primary: #1d1526;
-  --primary-container: color-mix(in srgb, var(--accent) 24%, #131218);
-  --on-primary-container: #e9ddff;
-
-  --error: #ffb4ab;
-  --success: #7ddc9c;
-  --coin: #ffd45e;
-  --hp: #f2b8b5;
+  --bg: rgb(var(--mdui-color-surface));
+  --surface: rgb(var(--mdui-color-surface-container));
+  --surface-1: rgb(var(--mdui-color-surface-container-low));
+  --surface-2: rgb(var(--mdui-color-surface-container-high));
+  --surface-3: rgb(var(--mdui-color-surface-container-highest));
+  --on-surface: rgb(var(--mdui-color-on-surface));
+  --on-surface-var: rgb(var(--mdui-color-on-surface-variant));
+  --accent: rgb(var(--mdui-color-primary));
+  --accent-strong: rgb(var(--mdui-color-primary));
+  --accent-dim: rgba(var(--mdui-color-primary), 0.18);
+  --primary-container: rgb(var(--mdui-color-primary-container));
+  --on-primary-container: rgb(var(--mdui-color-on-primary-container));
+  --on-primary: rgb(var(--mdui-color-on-primary));
+  --outline: rgb(var(--mdui-color-outline));
+  --outline-var: rgb(var(--mdui-color-outline-variant));
+  --error: rgb(var(--mdui-color-error));
+  --success: rgb(var(--mdui-color-tertiary));
+  --coin: rgb(var(--mdui-color-secondary));
+  --hp: rgb(var(--mdui-color-error));
+  --hp-bg: rgb(var(--mdui-color-error-container));
 
   --radius-xs: 8px;
   --radius-sm: 12px;
-  --radius-md: 18px;
-  --radius-lg: 26px;
-  --radius-xl: 34px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
   --radius-full: 999px;
 
-  --elev-1: 0 1px 3px rgba(0, 0, 0, 0.4);
-  --elev-2: 0 4px 12px rgba(0, 0, 0, 0.45);
-  --elev-3: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --elev-1: 0 1px 2px rgba(0,0,0,.2), 0 1px 3px 1px rgba(0,0,0,.1);
+  --elev-2: 0 1px 2px rgba(0,0,0,.2), 0 2px 6px 2px rgba(0,0,0,.1);
+  --elev-3: 0 4px 8px 3px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.2);
 
-  --font: "Segoe UI", "Roboto", system-ui, -apple-system, sans-serif;
-  --dur-fast: 120ms;
+  --font: Roboto, system-ui, -apple-system, sans-serif;
   --dur: 220ms;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 140ms;
+  --ease: cubic-bezier(0.2, 0.0, 0, 1.0);
+  --ease-spring: cubic-bezier(0.2, 0.0, 0, 1.0);
+
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);

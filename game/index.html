@@ -1,9 +1,13 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="mdui-theme-auto">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Симулятор: Квасоля, Йосул, Катазаец и Нацуки + Волна + Зацеперы + Апёздолы</title>
+<link rel="stylesheet" href="https://unpkg.com/mdui@2/mdui.css">
+<script src="https://unpkg.com/mdui@2/mdui.global.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
 <style>
   * {
     box-sizing: border-box;
@@ -15,27 +19,20 @@
     margin: 0;
     padding: 0;
     min-height: 100vh;
-    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family: Roboto, sans-serif;
     display: flex;
     flex-direction: column;
     align-items: center;
     overflow-x: hidden;
-    transition: background 0.5s ease;
-    color: #fff;
+    transition: background 0.5s ease, color 0.3s ease;
+    color: rgb(var(--mdui-color-on-surface));
+    background: rgb(var(--mdui-color-surface));
   }
 
-  body.theme-kvasolya {
-    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #4b79a1 100%);
-  }
-  body.theme-yosul {
-    background: linear-gradient(135deg, #141414 0%, #2b192e 50%, #1f2833 100%);
-  }
-  body.theme-katazaec {
-    background: linear-gradient(135deg, #ff7e00 0%, #ff9d2e 50%, #e65c00 100%);
-  }
-  body.theme-natsuki {
-    background: linear-gradient(135deg, #ff758c 0%, #ff7eb3 50%, #fda085 100%);
-  }
+  body.theme-kvasolya { background: linear-gradient(180deg, rgb(var(--mdui-color-primary-container)) 0%, rgb(var(--mdui-color-surface)) 100%); }
+  body.theme-yosul { background: linear-gradient(180deg, rgb(var(--mdui-color-surface-container-highest)) 0%, rgb(var(--mdui-color-surface)) 100%); }
+  body.theme-katazaec { background: linear-gradient(180deg, rgb(var(--mdui-color-tertiary-container)) 0%, rgb(var(--mdui-color-surface)) 100%); }
+  body.theme-natsuki { background: linear-gradient(180deg, rgb(var(--mdui-color-secondary-container)) 0%, rgb(var(--mdui-color-surface)) 100%); }
 
   #particles-bg {
     position: fixed;
@@ -75,7 +72,7 @@
     display: flex;
     width: 100%;
     gap: 8px;
-    background: rgba(0, 0, 0, 0.35);
+    background: rgb(var(--mdui-color-surface-container-high));
     padding: 5px;
     border-radius: 14px;
     backdrop-filter: blur(8px);
@@ -258,7 +255,7 @@
     top: 8px;
     right: 8px;
     background: rgba(0, 0, 0, 0.65);
-    color: #fff;
+    color: rgb(var(--mdui-color-on-surface));
     padding: 3px 9px;
     border-radius: 10px;
     font-size: 11px;
@@ -299,7 +296,7 @@
     cursor: pointer;
     transition: all 0.2s ease;
     background: #ff4757;
-    color: #fff;
+    color: rgb(var(--mdui-color-on-surface));
   }
 
   .auto-toggle.on {
@@ -370,7 +367,7 @@
     border-radius: 50%;
     border: 2px solid rgba(255, 255, 255, 0.4);
     background: rgba(255, 255, 255, 0.16);
-    color: #fff;
+    color: rgb(var(--mdui-color-on-surface));
     font-size: 12px;
     font-weight: 800;
     display: flex;
@@ -434,7 +431,7 @@
     pointer-events: none;
     font-weight: 900;
     font-size: 19px;
-    color: #fff;
+    color: rgb(var(--mdui-color-on-surface));
     text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
     z-index: 100;
     animation: floatUp 0.75s ease-out forwards;
@@ -630,7 +627,7 @@
     border: none;
     outline: none;
     background: transparent;
-    color: #fff;
+    color: rgb(var(--mdui-color-on-surface));
     font-size: 16px;
     padding: 9px 11px;
   }
@@ -710,6 +707,33 @@
     #chat-view .chat-floater,
     #chat-view .chat-dots i { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; }
     #chat-view .chat-msg { animation-duration: 0.001s !important; }
+  }
+
+  /* MD3 mdui overrides */
+  .mode-btn, .tab-btn, .wave-btn, .cling-btn {
+    border-radius: 20px !important;
+    font-family: Roboto, sans-serif;
+    background: rgb(var(--mdui-color-surface-container-highest)) !important;
+    color: rgb(var(--mdui-color-on-surface)) !important;
+    border: 1px solid rgb(var(--mdui-color-outline-variant)) !important;
+  }
+  .mode-btn.active, .tab-btn.active, .wave-btn.active, .cling-btn.active {
+    background: rgb(var(--mdui-color-primary-container)) !important;
+    color: rgb(var(--mdui-color-on-primary-container)) !important;
+    border-color: transparent !important;
+  }
+  .stat-card, .speech-bubble, .wave-controls, .shop-section, .chat-log, .upgrades-section {
+    background: rgb(var(--mdui-color-surface-container)) !important;
+    color: rgb(var(--mdui-color-on-surface)) !important;
+    border: 1px solid rgb(var(--mdui-color-outline-variant)) !important;
+    border-radius: 24px !important;
+  }
+  #wave-canvas, #cling-canvas { border-radius: 28px !important; }
+  .shop-item-btn, .cling-shop-btn {
+    border-radius: 20px !important;
+    background: rgb(var(--mdui-color-secondary-container)) !important;
+    color: rgb(var(--mdui-color-on-secondary-container)) !important;
+    border: none !important;
   }
 </style>
 </head>
@@ -2576,5 +2600,6 @@
 <script src="/music.js?v=20261207e"></script>
 <script src="cloud-config.js?v=20261207e"></script>
 <script src="social.js?v=20261207e"></script>
+<script>try{mdui.setColorScheme('#7C5CFF');}catch(e){}</script>
 </body>
 </html>
