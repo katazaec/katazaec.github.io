@@ -30,7 +30,16 @@ export function defaultState() {
       yosul: { owned: false, level: 1 },
       kiwi: { owned: false, level: 1 }
     },
-    worldsUnlocked: 1
+    worldsUnlocked: 1,
+    garage: {
+      owned: [],
+      vehicles: [],
+      selected: '',
+      completed: {},
+      currentWorld: 0,
+      currentLevel: 1,
+      stats: { launches: 0, wins: 0, crashes: 0 }
+    }
   };
 }
 
@@ -71,7 +80,11 @@ export class SaveManager {
       if (Array.isArray(bv)) {
         out[key] = Array.isArray(dv) ? dv : bv;
       } else if (bv && typeof bv === 'object') {
-        out[key] = this.merge(bv, dv);
+        if (Object.keys(bv).length === 0) {
+          out[key] = (dv && typeof dv === 'object' && !Array.isArray(dv)) ? dv : bv;
+        } else {
+          out[key] = this.merge(bv, dv);
+        }
       } else if (dv !== undefined) {
         out[key] = dv;
       }

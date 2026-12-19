@@ -1,17 +1,18 @@
-import { AssetLoader } from './core/assets.js';
-import { AudioSynth } from './core/audio.js';
-import { InputManager } from './core/input.js';
-import { SaveManager } from './core/storage.js';
-import { Player } from './entities/Player.js';
-import { Companion } from './entities/Companion.js';
-import { Enemy } from './entities/Enemy.js';
-import { HazardManager } from './entities/Hazards.js';
-import { UIManager } from './ui/UIManager.js';
-import { WORLDS, worldUnlockCost } from './config/worlds.js';
-import { getWeapon, WEAPONS } from './config/weapons.js';
-import { getUpgrade, getPotion, POTIONS } from './config/shop.js';
-import { COMPANIONS, getCompanion, companionLevelCost } from './config/companions.js';
-import { drawWorldBg, drawMenuBg, drawCoin, drawProjectile, drawEffects, drawVignette } from './core/rendering.js';
+import { AssetLoader } from './core/assets.js?v=20261218g';
+import { AudioSynth } from './core/audio.js?v=20261218g';
+import { InputManager } from './core/input.js?v=20261218g';
+import { SaveManager } from './core/storage.js?v=20261218g';
+import { Player } from './entities/Player.js?v=20261218g';
+import { Companion } from './entities/Companion.js?v=20261218g';
+import { Enemy } from './entities/Enemy.js?v=20261218g';
+import { HazardManager } from './entities/Hazards.js?v=20261218g';
+import { UIManager } from './ui/UIManager.js?v=20261218g';
+import { WORLDS, worldUnlockCost } from './config/worlds.js?v=20261218g';
+import { getWeapon, WEAPONS } from './config/weapons.js?v=20261218g';
+import { getUpgrade, getPotion, POTIONS } from './config/shop.js?v=20261218g';
+import { COMPANIONS, getCompanion, companionLevelCost } from './config/companions.js?v=20261218g';
+import { drawWorldBg, drawMenuBg, drawCoin, drawProjectile, drawEffects, drawVignette } from './core/rendering.js?v=20261218g';
+import { GarageUI } from './vehicle/ui.js?v=20261218g';
 
 let ENTITY_ID = 1;
 
@@ -25,6 +26,7 @@ class Game {
     this.save = new SaveManager();
     this.input = new InputManager();
     this.ui = new UIManager(this);
+    this.garage = new GarageUI(this);
 
     document.querySelectorAll('.potion-slot').forEach((el) => {
       el.addEventListener('click', () => {
@@ -611,6 +613,7 @@ class Game {
   }
 
   quitToMenu() {
+    if (this.garage) this.garage.close();
     this.state = 'menu';
     this.activeBoss = null;
     this.waveActive = false;
@@ -626,6 +629,7 @@ class Game {
   openShop() { this.ui.renderShop(); this.ui.show('shop'); }
   openWeapons() { this.ui.renderWeapons(); this.ui.show('weapons'); }
   openCustomize() { this.ui.renderCustomize(); this.ui.show('customize'); }
+  openGarage() { this.ensureAudio(); this.state = 'garage'; this.ui.show('garage'); this.garage.open(); }
 
   nextWorld() {
     const next = this.worldIndex + 1;

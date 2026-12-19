@@ -31,20 +31,15 @@ export const COMPANIONS = [
     name: 'Рыжий кот',
     sprite: 'рыжий кот',
     cost: 600,
-    role: 'Оглушает мявом, сбивает снаряды',
+    role: 'Сильный мяв: оглушает всех врагов вокруг',
     color: '#ff8a65',
     damage: (lvl) => Math.round(LERP(8, 120, t(lvl))),
     maxHp: (lvl) => Math.round(LERP(40, 500, t(lvl))),
     speed: 170,
     attackRange: 70,
-    attackCooldown: 1.4,
-    meowStun: (lvl) => LERP(1.2, 2.4, t(lvl)),
-    debuff: {
-      key: 'panic',
-      label: 'Паничка',
-      enemiesThreshold: (lvl) => Math.round(LERP(4, 15, t(lvl))),
-      duration: (lvl) => LERP(4.0, 0.6, t(lvl))
-    }
+    attackCooldown: 10,
+    meowStun: (lvl) => LERP(4, 9, t(lvl)),
+    debuff: {}
   },
   {
     id: 'cool_cat',
@@ -132,7 +127,7 @@ export function companionStats(def, level) {
   if (def.critMult) stats.critMult = def.critMult;
   if (def.bleed) stats.bleed = def.bleed(lvl);
   stats.debuff = {};
-  const d = def.debuff;
+  const d = def.debuff || {};
   for (const k in d) {
     if (typeof d[k] === 'function') stats.debuff[k] = d[k](lvl);
     else stats.debuff[k] = d[k];

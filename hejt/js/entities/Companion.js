@@ -1,4 +1,4 @@
-import { companionStats } from '../config/companions.js?v=20261218m3';
+import { companionStats } from '../config/companions.js?v=20261218g';
 
 export class Companion {
   constructor(game, def, level, index) {
@@ -38,7 +38,7 @@ export class Companion {
     if (this.koTimer > 0) { this.koTimer -= dt; return; }
 
     const player = this.game.player;
-    const d = this.def.debuff;
+    const d = this.def.debuff || {};
 
     this.updateKiwi(dt, d);
     this.updateSpecialDebuff(dt, d, player);
@@ -48,7 +48,7 @@ export class Companion {
       if (this.debuffTimer <= 0) this.state = 'normal';
     }
 
-    if (this.state === 'debuff' && (this.def.id === 'red_cat' || this.def.id === 'cool_cat' || this.def.id === 'kozyavka')) {
+    if (this.state === 'debuff' && (this.def.id === 'cool_cat' || this.def.id === 'kozyavka')) {
       return;
     }
     if (this.def.id === 'kiwi' && !this.kiwiActive) {
@@ -113,19 +113,6 @@ export class Companion {
             this.state = 'debuff';
             this.debuffTimer = d.duration * (1 - this.reduction);
           }
-        }
-      } else {
-        this.rollTimer = 0;
-      }
-    } else if (this.def.id === 'red_cat') {
-      if (this.state === 'normal') {
-        this.rollTimer += dt;
-        const enemies = this.game.aliveEnemyCount();
-        const falling = this.game.hazardFalling();
-        if (this.rollTimer >= 5 && (enemies > d.enemiesThreshold || falling)) {
-          this.state = 'debuff';
-          this.debuffTimer = d.duration * (1 - this.reduction);
-          this.rollTimer = 0;
         }
       } else {
         this.rollTimer = 0;
