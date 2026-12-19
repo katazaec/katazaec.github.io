@@ -1,17 +1,19 @@
-import { AssetLoader } from './core/assets.js?v=20261218m';
-import { AudioSynth } from './core/audio.js?v=20261218m';
-import { InputManager } from './core/input.js?v=20261218m';
-import { SaveManager } from './core/storage.js?v=20261218m';
-import { Player } from './entities/Player.js?v=20261218m';
-import { Companion } from './entities/Companion.js?v=20261218m';
-import { Enemy } from './entities/Enemy.js?v=20261218m';
-import { HazardManager } from './entities/Hazards.js?v=20261218m';
-import { UIManager } from './ui/UIManager.js?v=20261218m';
-import { WORLDS, worldUnlockCost } from './config/worlds.js?v=20261218m';
-import { getWeapon, WEAPONS } from './config/weapons.js?v=20261218m';
-import { getUpgrade, getPotion, POTIONS } from './config/shop.js?v=20261218m';
-import { COMPANIONS, getCompanion, companionLevelCost } from './config/companions.js?v=20261218m';
-import { drawWorldBg, drawMenuBg, drawCoin, drawProjectile, drawEffects, drawVignette } from './core/rendering.js?v=20261218m';
+import { AssetLoader } from './core/assets.js?v=20261218n';
+import { AudioSynth } from './core/audio.js?v=20261218n';
+import { InputManager } from './core/input.js?v=20261218n';
+import { SaveManager } from './core/storage.js?v=20261218n';
+import { Player } from './entities/Player.js?v=20261218n';
+import { Companion } from './entities/Companion.js?v=20261218n';
+import { Enemy } from './entities/Enemy.js?v=20261218n';
+import { ENEMY_BASE } from './config/enemies.js?v=20261218n';
+import { HazardManager } from './entities/Hazards.js?v=20261218n';
+import { UIManager } from './ui/UIManager.js?v=20261218n';
+import { WORLDS, worldUnlockCost } from './config/worlds.js?v=20261218n';
+import { COLOR_MODES, ACCENTS } from './config/settings.js?v=20261218n';
+import { getWeapon, WEAPONS } from './config/weapons.js?v=20261218n';
+import { getUpgrade, getPotion, POTIONS } from './config/shop.js?v=20261218n';
+import { COMPANIONS, getCompanion, companionLevelCost } from './config/companions.js?v=20261218n';
+import { drawWorldBg, drawMenuBg, drawCoin, drawProjectile, drawEffects, drawVignette } from './core/rendering.js?v=20261218n';
 
 let ENTITY_ID = 1;
 
@@ -19,7 +21,7 @@ class Game {
   constructor() {
     this.canvas = document.getElementById('game');
     this.ctx = this.canvas.getContext('2d');
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = 1;
     this.assets = new AssetLoader();
     this.audio = new AudioSynth();
     this.save = new SaveManager();
@@ -71,8 +73,13 @@ class Game {
     this.finished = false;
 
     this._lastTime = 0;
+    this._rafLast = 0;
+    this._fpsFrames = 0;
+    this._fpsAcc = 0;
+    this._fpsEl = null;
+    this._settingsReturn = 'menu';
     this._loop = this._loop.bind(this);
-    this._resize();
+    this.applySettings();
     window.addEventListener('resize', () => this._resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this._resize(), 150));
     const unlock = () => {
@@ -115,19 +122,85 @@ class Game {
 
   ensureAudio() { this.audio.init(); }
 
+  get settings() { return this.save.state.settings; }
+
+  applySettings() {
+    const s = this.settings;
+    const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.max(0.5, maxDpr * s.renderScale);
+    const mode = COLOR_MODES.find((m) => m.id === s.colorMode);
+    this.canvas.style.filter = mode ? mode.filter : '';
+    document.body.classList.toggle('crt', !!s.crt);
+    document.body.classList.toggle('joystick-right', s.joystick === 'right');
+    const root = document.documentElement && document.documentElement.style;
+    if (root) {
+      root.setProperty('--ui-scale', String(s.uiScale));
+      root.setProperty('--hud-opacity', String(s.hudOpacity));
+    }
+    this.audio.setVolumes(s.musicVolume, s.sfxVolume);
+    this.applyAccent();
+    this._fpsEl = document.getElementById('fps-counter');
+    if (this._fpsEl) this._fpsEl.style.display = s.showFps ? '' : 'none';
+    this._lastTime = 0;
+    this._rafLast = 0;
+    this._resize();
+  }
+
+  applyAccent() {
+    const s = this.settings;
+    if (s.accent !== 'auto') {
+      const a = ACCENTS.find((x) => x.id === s.accent);
+      if (a && a.color) document.body.style.setProperty('--accent', a.color);
+      return;
+    }
+    const world = WORLDS[this.worldIndex];
+    if (world && world.accent) document.body.style.setProperty('--accent', world.accent);
+  }
+
+  openSettings(from) {
+    this._settingsReturn = from === 'pause' ? 'pause' : 'menu';
+    this.ui.renderSettings();
+    this.ui.show('settings');
+  }
+
+  closeSettings() {
+    const back = this._settingsReturn;
+    this._settingsReturn = 'menu';
+    if (back === 'pause' && this.state === 'paused') this.ui.show('pause');
+    else this.ui.show('menu');
+  }
+
   scaleForY(y) {
     const t = (y - this.groundTop) / Math.max(1, this.groundBottom - this.groundTop);
     return 0.8 + Math.max(0, Math.min(1, t)) * 0.35;
   }
 
   shake(mag, time) {
-    this.shakeMag = Math.max(this.shakeMag, mag);
+    const mult = this.settings ? this.settings.shake : 1;
+    if (mult <= 0) return;
+    this.shakeMag = Math.max(this.shakeMag, mag * mult);
     this.shakeTime = Math.max(this.shakeTime, time);
   }
 
   _loop(ts) {
+    const cap = this.settings ? this.settings.fpsCap : 0;
+    if (cap > 0 && this._rafLast && ts - this._rafLast < (1000 / cap) - 0.6) {
+      requestAnimationFrame(this._loop);
+      return;
+    }
+    const rawDt = this._rafLast ? (ts - this._rafLast) / 1000 : 0;
+    this._rafLast = ts;
     const dt = Math.min(0.05, this._lastTime ? (ts - this._lastTime) / 1000 : 0);
     this._lastTime = ts;
+    if (this._fpsEl) {
+      this._fpsFrames += 1;
+      this._fpsAcc += rawDt;
+      if (this._fpsAcc >= 0.5) {
+        this._fpsEl.textContent = Math.round(this._fpsFrames / this._fpsAcc) + ' FPS';
+        this._fpsFrames = 0;
+        this._fpsAcc = 0;
+      }
+    }
     if (this.state === 'playing') this.update(dt);
     this.draw(dt);
     requestAnimationFrame(this._loop);
@@ -188,11 +261,9 @@ class Game {
     const w = WORLDS[this.worldIndex].waves[waveNum - 1];
     this.spawnGap = w.spawnGap;
     this.spawnQueue = [];
-    const push = (t, n) => { for (let i = 0; i < n; i++) this.spawnQueue.push({ type: t }); };
-    push('normal', w.types.normal);
-    push('fast', w.types.fast);
-    push('tank', w.types.tank);
-    push('thrower', w.types.thrower);
+    for (const [type, count] of Object.entries(w.types || {})) {
+      for (let i = 0; i < (count || 0); i++) this.spawnQueue.push({ type });
+    }
     if (w.isBoss) this.spawnQueue.push({ type: 'normal', boss: true });
     this._waveHpMult = w.hpMult;
     this._waveDmgMult = w.dmgMult;
@@ -214,19 +285,58 @@ class Game {
       this.activeBoss = enemy;
       this.currentBossName = def.name;
     } else {
-      enemy = new Enemy(this, type, x, y, { hpMult: this._waveHpMult, dmgMult: this._waveDmgMult });
+      enemy = new Enemy(this, type, x, y, { hpMult: this._waveHpMult, dmgMult: this._waveDmgMult, worldIndex: this.worldIndex });
     }
     enemy.id = ENTITY_ID++;
     this.enemies.push(enemy);
   }
 
+  spawnMinion(x, y, type, source) {
+    const base = ENEMY_BASE[type] || ENEMY_BASE.normal;
+    const sx = Math.max(10, Math.min(this.worldLength - 10, x - 40 + Math.random() * 80));
+    const sy = this.groundTop + Math.random() * (this.groundBottom - this.groundTop);
+    const e = new Enemy(this, base.id, sx, sy, {
+      hpMult: (this._waveHpMult || 1) * 0.5,
+      dmgMult: (this._waveDmgMult || 1) * 0.7,
+      worldIndex: this.worldIndex
+    });
+    e.id = ENTITY_ID++;
+    e.summonedBy = source ? source.id : 0;
+    this.enemies.push(e);
+    return e;
+  }
+
   summonMinions(x, y, count) {
+    for (let i = 0; i < count; i++) this.spawnMinion(x, y, 'fast');
+    this.spawnRing(x, y, 60, WORLDS[this.worldIndex].accent);
+  }
+
+  spawnSplit(x, y, split) {
+    const count = split.count || 2;
+    const type = split.type || 'fast';
     for (let i = 0; i < count; i++) {
-      const e = new Enemy(this, 'fast', x - 40 + Math.random() * 80, this.groundTop + Math.random() * (this.groundBottom - this.groundTop), { hpMult: this._waveHpMult * 0.5, dmgMult: this._waveDmgMult });
+      const off = (i - (count - 1) / 2) * 46;
+      const e = new Enemy(this, type, Math.max(10, Math.min(this.worldLength - 10, x + off)), y, {
+        hpMult: (this._waveHpMult || 1) * 0.55,
+        dmgMult: (this._waveDmgMult || 1) * 0.6,
+        worldIndex: this.worldIndex
+      });
       e.id = ENTITY_ID++;
       this.enemies.push(e);
     }
-    this.spawnRing(x, y, 60, WORLDS[this.worldIndex].accent);
+    this.spawnRing(x, y - 24, 44, (ENEMY_BASE[type] || ENEMY_BASE.normal).color);
+  }
+
+  blockerProtection(target) {
+    if (!target || target.isBlocker) return 1;
+    let mult = 1;
+    for (const e of this.enemies) {
+      if (!e || e.dead || !e.isBlocker) continue;
+      if (Math.hypot(e.x - target.x, e.y - target.y) <= (e.def.auraRange || 170)) {
+        mult = Math.min(mult, 1 - (e.def.auraReduce || 0.3));
+      }
+    }
+    return mult;
   }
 
   spawnProjectile(opts) {
@@ -242,7 +352,7 @@ class Game {
     this.enemyProjectiles.push({
       x: opts.x, y: opts.y, vx: opts.vx, vy: opts.vy || 0,
       damage: opts.damage, size: opts.size || 9, color: opts.color || '#ff8a80',
-      life: opts.life || 3, dead: false
+      life: opts.life || 3, homing: opts.homing || 0, poison: opts.poison || 0, dead: false
     });
   }
 
@@ -296,12 +406,24 @@ class Game {
     const p0 = this.player;
     const out = [];
     for (const p of this.enemyProjectiles) {
+      if (p.homing > 0) {
+        const dx = p0.x - p.x;
+        const dy = (p0.y - 40) - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const speed = Math.hypot(p.vx, p.vy) || 1;
+        const steer = Math.min(1, p.homing * dt);
+        p.vx = p.vx * (1 - steer) + (dx / d) * speed * steer;
+        p.vy = p.vy * (1 - steer) + (dy / d) * speed * steer;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
       if (p.life <= 0) continue;
       if (Math.hypot(p.x - p0.x, (p.y - (p0.y - 40)) ) < p.size + 24) {
-        if (p0.takeDamage(p.damage)) this.spawnSmallHit(p.x, p.y, p.color);
+        if (p0.takeDamage(p.damage)) {
+          if (p.poison > 0) p0.applyPoison(p.damage * p.poison, 3);
+          this.spawnSmallHit(p.x, p.y, p.color);
+        }
         continue;
       }
       if (this.hazards.tryIntercept(p.x, p.y, p.size + 10)) continue;
@@ -400,11 +522,13 @@ class Game {
   }
 
   spawnDamageText(x, y, value) {
+    if (this.settings && this.settings.damageNumbers === false) return;
     this.damageTexts.push({ x, y, value, life: 0.8, vy: -70 });
   }
 
   spawnSmallHit(x, y, color) {
-    for (let i = 0; i < 5; i++) {
+    const n = Math.round(5 * (this.settings ? this.settings.particles : 1));
+    for (let i = 0; i < n; i++) {
       this.particles.push({
         x, y,
         vx: (Math.random() - 0.5) * 260,
@@ -416,7 +540,8 @@ class Game {
   }
 
   spawnExplosion(x, y, radius, color) {
-    for (let i = 0; i < 16; i++) {
+    const n = Math.round(16 * (this.settings ? this.settings.particles : 1));
+    for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 120 + Math.random() * 260;
       this.particles.push({
@@ -429,6 +554,7 @@ class Game {
   }
 
   spawnRing(x, y, radius, color) {
+    if (this.settings && this.settings.particles <= 0) return;
     this.rings.push({ x, y, r: 6, maxR: radius, color, life: 0.4 });
   }
 
@@ -509,7 +635,7 @@ class Game {
     if (this.finished) return;
     this.finished = true;
     this.state = 'victory';
-    this.save.worldsUnlocked = Math.min(10, Math.max(this.save.worldsUnlocked, this.worldIndex + 2));
+    this.save.worldsUnlocked = Math.min(WORLDS.length, Math.max(this.save.worldsUnlocked, this.worldIndex + 2));
     this.save.saveNow();
     this.audio.play('victory');
     this.ui.showVictory({
@@ -589,7 +715,7 @@ class Game {
     this.player = new Player(this, this.save);
     this.buildCompanions();
     this.hazards.reset();
-    document.body.style.setProperty('--accent', world.accent);
+    this.applyAccent();
     this.state = 'playing';
     this.ui.show('game');
     this.ensureAudio();
@@ -622,7 +748,7 @@ class Game {
 
   backToMenu() { this.quitToMenu(); }
 
-  openMap() { this.ui.renderMap(); this.ui.show('map'); }
+  openMap() { this.ui._mapPage = null; this.ui.renderMap(); this.ui.show('map'); }
   openShop() { this.ui.renderShop(); this.ui.show('shop'); }
   openWeapons() { this.ui.renderWeapons(); this.ui.show('weapons'); }
   openCustomize() { this.ui.renderCustomize(); this.ui.show('customize'); }
@@ -747,9 +873,9 @@ class Game {
       list.push(this.player);
       list.sort((a, b) => a.y - b.y);
       for (const d of list) d.draw(ctx, this.camera);
-      for (const c of this.coins) drawCoin(ctx, c, this.camera, t);
-      for (const p of this.projectiles) drawProjectile(ctx, p, this.camera, p.color);
-      for (const p of this.enemyProjectiles) drawProjectile(ctx, p, this.camera, p.color);
+      for (const c of this.coins) drawCoin(ctx, c, this.camera, t, this);
+      for (const p of this.projectiles) drawProjectile(ctx, p, this.camera, p.color, this);
+      for (const p of this.enemyProjectiles) drawProjectile(ctx, p, this.camera, p.color, this);
       this.hazards.draw(ctx, this.camera);
       drawEffects(ctx, this);
       drawVignette(ctx, this);

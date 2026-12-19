@@ -1,3 +1,5 @@
+import { defaultSettings, normalizeSettings } from '../config/settings.js?v=20261218n';
+
 const ADMIN = typeof window !== 'undefined' && !!window.__HEJT_ADMIN__;
 const SAVE_KEY = ADMIN ? 'kvasonya_admin_save_v1' : 'kvasonya_save_v1';
 const ADMIN_COINS = 999999999;
@@ -33,7 +35,8 @@ export function defaultState() {
       neversin: { owned: false, level: 1 },
       kiwi: { owned: false, level: 1 }
     },
-    worldsUnlocked: 1
+    worldsUnlocked: 1,
+    settings: defaultSettings()
   };
 }
 
@@ -59,6 +62,7 @@ export class SaveManager {
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
       const merged = this.merge(defaultState(), parsed);
+      merged.settings = normalizeSettings(merged.settings);
       if (ADMIN) merged.coins = Math.max(merged.coins, ADMIN_COINS);
       return merged;
     } catch (e) {
@@ -102,6 +106,7 @@ export class SaveManager {
 
   reset() {
     this.state = defaultState();
+    this.state.settings = normalizeSettings(this.state.settings);
     this.saveNow();
   }
 
@@ -114,6 +119,7 @@ export class SaveManager {
       const json = decodeURIComponent(escape(atob(code.trim())));
       const data = JSON.parse(json);
       this.state = this.merge(defaultState(), data);
+      this.state.settings = normalizeSettings(this.state.settings);
       this.saveNow();
       return true;
     } catch (e) {

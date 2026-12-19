@@ -11,11 +11,12 @@
 <title>Квасоля: Битва с Хейтом — Админ</title>
 <script>window.__HEJT_ADMIN__ = true;</script>
 <link rel="stylesheet" href="css/md3-tokens.css">
-<link rel="stylesheet" href="css/style.css?v=20261218m">
+<link rel="stylesheet" href="css/style.css?v=20261218n">
 </head>
 <body>
 <div style="position:fixed;top:8px;left:8px;z-index:9999;background:#ffb300;color:#1a1a1a;font:700 11px/1 system-ui,sans-serif;padding:6px 8px;border-radius:8px;letter-spacing:0.5px;pointer-events:none">ADMIN</div>
 <canvas id="game"></canvas>
+<div id="fps-counter" style="display:none">60 FPS</div>
 
 <div id="hud">
   <div class="hud-top">
@@ -107,9 +108,13 @@
         <span class="menu-btn-title">Спрайты</span>
         <span class="menu-btn-sub">Свои картинки</span>
       </button>
+      <button id="menu-settings" class="menu-btn">
+        <span class="menu-btn-title">Настройки</span>
+        <span class="menu-btn-sub">Графика, звук, управление</span>
+      </button>
       <button id="menu-map" class="menu-btn wide">
         <span class="menu-btn-title">Карта миров</span>
-        <span class="menu-btn-sub">10 миров · 10 боссов</span>
+        <span class="menu-btn-sub">90 миров · 90 боссов</span>
       </button>
     </div>
     <div class="menu-hint">Свайп слева — движение · J — атака · K — уклонение · 1-4 — зелья</div>
@@ -160,10 +165,22 @@
   </div>
 </div>
 
+<div class="screen" id="scr-settings">
+  <div class="sheet">
+    <div class="sheet-head">
+      <button id="settings-back" class="back-btn">Назад</button>
+      <div class="sheet-title">Настройки</div>
+      <div class="sheet-coins"></div>
+    </div>
+    <div class="sheet-body" id="settings-body"></div>
+  </div>
+</div>
+
 <div class="screen" id="scr-pause">
   <div class="dialog">
     <div class="dialog-title">Пауза</div>
     <button id="pause-resume" class="menu-btn primary">Продолжить</button>
+    <button id="pause-settings" class="menu-btn">Настройки</button>
     <button id="pause-music" class="menu-btn">Музыка: вкл</button>
     <button id="pause-menu" class="menu-btn">В меню</button>
   </div>
@@ -189,6 +206,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=20261218m"></script>
+<script type="module" src="js/main.js?v=20261218n"></script>
 </body>
 </html>

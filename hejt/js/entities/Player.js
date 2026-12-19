@@ -17,6 +17,9 @@ export class Player {
     this.rageTimer = 0;
     this.shieldTimer = 0;
     this.turboTimer = 0;
+    this.poisonTimer = 0;
+    this.poisonDps = 0;
+    this.poisonTick = 0;
     this.swing = null;
     this.hitFlash = 0;
     this.animTime = 0;
@@ -70,6 +73,13 @@ export class Player {
     return leveled;
   }
 
+  applyPoison(dps, duration) {
+    if (dps <= 0 || duration <= 0) return;
+    this.poisonDps = Math.max(this.poisonDps, dps);
+    this.poisonTimer = Math.max(this.poisonTimer, duration);
+    if (this.poisonTick <= 0) this.poisonTick = 0.5;
+  }
+
   takeDamage(dmg) {
     if (this.isInvulnerable()) return false;
     this.hp -= dmg;
@@ -77,6 +87,9 @@ export class Player {
     this.hitFlash = 0.3;
     this.game.audio.play('hurt');
     this.game.shake(6, 0.2);
+    if (this.game.settings && this.game.settings.vibrate) {
+      try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {}
+    }
     if (this.hp <= 0) {
       this.hp = 0;
       this.game.onPlayerDeath();
@@ -93,6 +106,20 @@ export class Player {
     this.shieldTimer = Math.max(0, this.shieldTimer - dt);
     this.turboTimer = Math.max(0, this.turboTimer - dt);
     this.hitFlash = Math.max(0, this.hitFlash - dt);
+    if (this.poisonTimer > 0) {
+      this.poisonTimer -= dt;
+      this.poisonTick -= dt;
+      if (this.poisonTick <= 0) {
+        this.poisonTick = 0.5;
+        const tick = Math.max(1, Math.round(this.poisonDps * 0.5));
+        this.hp -= tick;
+        this.hitFlash = Math.max(this.hitFlash, 0.12);
+        this.game.spawnDamageText(this.x, this.y - 72, tick);
+        if (this.hp <= 0 && !this.game.finished) { this.hp = 0; this.game.onPlayerDeath(); }
+      }
+    } else {
+      this.poisonDps = 0;
+    }
     if (this.swing) {
       this.swing.t += dt;
       if (this.swing.t >= this.swing.dur) this.swing = null;
@@ -159,14 +186,17 @@ export class Player {
       const muzzleY = this.y - 30;
       let target = null;
       let bestD = 1e9;
-      for (const e of this.game.enemies) {
-        if (!e || e.dead) continue;
-        const ex = e.x;
-        const ey = e.y - 34 * (e.scale || 1);
-        const d = Math.hypot(ex - this.x, ey - muzzleY);
-        if (d <= 1100 && d < bestD) { bestD = d; target = { x: ex, y: ey }; }
+      const autoAim = !this.game.settings || this.game.settings.autoAim !== false;
+      if (autoAim) {
+        for (const e of this.game.enemies) {
+          if (!e || e.dead) continue;
+          const ex = e.x;
+          const ey = e.y - 34 * (e.scale || 1);
+          const d = Math.hypot(ex - this.x, ey - muzzleY);
+          if (d <= 1100 && d < bestD) { bestD = d; target = { x: ex, y: ey }; }
+        }
+        if (target) this.facing = target.x >= this.x ? 1 : -1;
       }
-      if (target) this.facing = target.x >= this.x ? 1 : -1;
       const muzzle = this.x + this.facing * 22;
       const baseAng = target ? Math.atan2(target.y - muzzleY, target.x - muzzle) : (this.facing > 0 ? 0 : Math.PI);
       const fan = shots > 1 ? (target ? 0.11 : 0) : 0;
@@ -229,7 +259,8 @@ export class Player {
     ctx.translate(sx, this.y);
     ctx.scale(this.facing, 1);
     const bob = Math.sin(this.walkPhase) * 3 * scale;
-    if (this.hitFlash > 0 && Math.floor(this.hitFlash * 20) % 2 === 0) {
+    const showFlash = !this.game.settings || this.game.settings.hitFlash !== false;
+    if (showFlash && this.hitFlash > 0 && Math.floor(this.hitFlash * 20) % 2 === 0) {
       ctx.filter = 'brightness(2.2) saturate(0.3)';
     }
     if (this.shieldTimer > 0) {

@@ -9,6 +9,8 @@ export class AudioSynth {
     this.bgm = null;
     this.bgmStarted = false;
     this.musicOn = true;
+    this.musicVolume = 0.35;
+    this.sfxVolume = 0.8;
     try { this.musicOn = localStorage.getItem(MUSIC_KEY) !== '1'; } catch (e) {}
   }
 
@@ -22,7 +24,7 @@ export class AudioSynth {
     if (!AC) { this.enabled = false; this.startBgm(); return; }
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.28;
+    this.master.gain.value = 0.35 * this.sfxVolume;
     this.master.connect(this.ctx.destination);
     this.startBgm();
   }
@@ -43,7 +45,7 @@ export class AudioSynth {
     try {
       this.bgm = new Audio('assets/cake-race.mp3');
       this.bgm.loop = true;
-      this.bgm.volume = 0.35;
+      this.bgm.volume = this.musicVolume;
       this.bgm.preload = 'auto';
       const p = this.bgm.play();
       if (p && p.catch) p.catch(() => { this.bgmStarted = false; });
@@ -51,6 +53,13 @@ export class AudioSynth {
       this.bgmStarted = false;
       this.bgm = null;
     }
+  }
+
+  setVolumes(music, sfx) {
+    if (Number.isFinite(music)) this.musicVolume = Math.max(0, Math.min(1, music));
+    if (Number.isFinite(sfx)) this.sfxVolume = Math.max(0, Math.min(1, sfx));
+    if (this.master) this.master.gain.value = 0.35 * this.sfxVolume;
+    if (this.bgm) this.bgm.volume = this.musicVolume;
   }
 
   setMusic(on) {

@@ -1,4 +1,4 @@
-import { WORLDS } from '../config/worlds.js?v=20261218m';
+import { WORLDS } from '../config/worlds.js?v=20261218n';
 
 function hash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -6,6 +6,8 @@ function hash(n) {
 }
 
 export function drawMenuBg(ctx, game, t) {
+  const st = game.settings || {};
+  if (st.animatedBg === false) t = 0;
   const w = game.viewWidth;
   const h = game.viewHeight;
   const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -26,7 +28,8 @@ export function drawMenuBg(ctx, game, t) {
   blob(w * 0.28 + Math.sin(t * 0.3) * 50, h * 0.34 + Math.cos(t * 0.4) * 34, Math.max(240, w * 0.42), '#d0bcff', 0.22);
   blob(w * 0.76 + Math.cos(t * 0.24) * 56, h * 0.62 + Math.sin(t * 0.31) * 34, Math.max(220, w * 0.36), '#89b4fa', 0.15);
 
-  for (let i = 0; i < 18; i++) {
+  const moteCount = Math.round(18 * (st.particles !== undefined ? Math.min(1, st.particles + 0.35) : 1));
+  for (let i = 0; i < moteCount; i++) {
     const drift = t * (14 + hash(i + 2) * 26);
     const px = ((hash(i) * (w + 120) + drift) % (w + 120)) - 60;
     const py = hash(i + 5) * h * 0.85 + Math.sin(t * 0.6 + i) * 22;
@@ -40,6 +43,10 @@ export function drawMenuBg(ctx, game, t) {
 }
 
 export function drawWorldBg(ctx, game, t) {
+  const st = game.settings || {};
+  const parallax = st.parallax !== undefined ? st.parallax : 2;
+  const useGlow = st.glow !== false;
+  if (st.animatedBg === false) t = 0;
   const w = game.viewWidth;
   const h = game.viewHeight;
   const world = WORLDS[game.worldIndex] || WORLDS[0];
@@ -57,7 +64,7 @@ export function drawWorldBg(ctx, game, t) {
   const glow = ctx.createRadialGradient(w * 0.5, gt * 0.4, 0, w * 0.5, gt * 0.4, w * 0.5);
   glow.addColorStop(0, world.accent);
   glow.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = 0.10;
+  ctx.globalAlpha = useGlow ? 0.10 : 0.05;
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, gt);
   ctx.globalAlpha = 1;
@@ -71,8 +78,8 @@ export function drawWorldBg(ctx, game, t) {
       ctx.fillRect(bx, gt - bh, baseW - 6, bh);
     }
   };
-  layer(0.12, pal.bgA, 150, 150, world.id * 11);
-  layer(0.28, pal.bgB, 110, 100, world.id * 17 + 4);
+  if (parallax >= 1) layer(0.12, pal.bgA, 150, 150, world.id * 11);
+  if (parallax >= 2) layer(0.28, pal.bgB, 110, 100, world.id * 17 + 4);
 
   const ground = ctx.createLinearGradient(0, gt, 0, gb);
   ground.addColorStop(0, pal.bgB);
@@ -96,15 +103,29 @@ export function drawWorldBg(ctx, game, t) {
     ctx.stroke();
   }
 
+  if (st.animatedBg !== false) {
+    for (let i = 0; i < 14; i++) {
+      const px = ((hash(i + 21) * (w + 80) + t * (8 + hash(i + 31) * 16)) % (w + 80)) - 40;
+      const py = gt * 0.2 + hash(i + 41) * gt * 0.7 + Math.sin(t * 0.8 + i) * 10;
+      ctx.globalAlpha = useGlow ? 0.16 : 0.07;
+      ctx.fillStyle = world.accent;
+      ctx.beginPath();
+      ctx.arc(px, py, 1.5 + hash(i + 51) * 2.5, 0, 7);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.fillRect(0, gb, w, h - gb);
 }
 
-export function drawCoin(ctx, c, camera, t) {
+export function drawCoin(ctx, c, camera, t, game) {
+  const glow = !game || !game.settings || game.settings.glow !== false;
   const sx = c.x - camera.x;
   const y = c.y + Math.sin(t * 6 + c.x * 0.02) * 2;
   ctx.save();
-  ctx.shadowBlur = 12;
+  ctx.shadowBlur = glow ? 12 : 0;
   ctx.shadowColor = '#ffd45e';
   ctx.fillStyle = '#ffd45e';
   ctx.beginPath();
@@ -122,7 +143,8 @@ export function drawCoin(ctx, c, camera, t) {
   ctx.restore();
 }
 
-export function drawProjectile(ctx, p, camera, color) {
+export function drawProjectile(ctx, p, camera, color, game) {
+  const glow = !game || !game.settings || game.settings.glow !== false;
   const sx = p.x - camera.x;
   ctx.save();
   ctx.globalAlpha = 0.35;
@@ -131,7 +153,7 @@ export function drawProjectile(ctx, p, camera, color) {
   ctx.arc(sx - p.vx * 0.02, p.y - p.vy * 0.02, p.size * 0.8, 0, 7);
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.shadowBlur = 14;
+  ctx.shadowBlur = glow ? 14 : 0;
   ctx.shadowColor = color;
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -163,7 +185,8 @@ export function drawEffects(ctx, game) {
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
-  for (const d of game.damageTexts) {
+  const showText = !game.settings || game.settings.damageNumbers !== false;
+  for (const d of showText ? game.damageTexts : []) {
     const a = Math.max(0, d.life / 0.8);
     ctx.globalAlpha = a;
     ctx.font = '700 ' + (d.value > 60 ? 24 : 18) + 'px system-ui, sans-serif';
@@ -178,12 +201,14 @@ export function drawEffects(ctx, game) {
 }
 
 export function drawVignette(ctx, game) {
+  const strength = game.settings ? game.settings.vignette : 0.5;
+  if (!(strength > 0)) return;
   const w = game.viewWidth;
   const h = game.viewHeight;
   const r = Math.max(w, h) * 0.75;
   const g = ctx.createRadialGradient(w / 2, h / 2, r * 0.45, w / 2, h / 2, r);
   g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, 'rgba(0,0,0,0.5)');
+  g.addColorStop(1, 'rgba(0,0,0,' + (0.2 + strength * 0.7).toFixed(3) + ')');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 }

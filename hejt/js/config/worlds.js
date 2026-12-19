@@ -1,32 +1,76 @@
+import { ENEMY_DEFS } from './enemies.js?v=20261218n';
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hslToHex(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  s = Math.max(0, Math.min(100, s)) / 100;
+  l = Math.max(0, Math.min(100, l)) / 100;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; b = 0; }
+  else if (h < 120) { r = x; g = c; b = 0; }
+  else if (h < 180) { r = 0; g = c; b = x; }
+  else if (h < 240) { r = 0; g = x; b = c; }
+  else if (h < 300) { r = x; g = 0; b = c; }
+  else { r = c; g = 0; b = x; }
+  const to = (v) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
+  return '#' + to(r) + to(g) + to(b);
+}
+
 function makeWaves(worldIndex, bias) {
   const waves = [];
-  for (let w = 1; w <= 5; w++) {
-    const base = 4 + w * 2 + worldIndex * 2;
-    const isBoss = w === 5;
-    const count = isBoss ? Math.round(base * 0.4) : base;
-    const types = { normal: 0, fast: 0, tank: 0, thrower: 0 };
-    if (isBoss) {
-      types.normal = Math.max(1, Math.round(count * 0.5));
-      types.fast = Math.max(0, Math.round(count * 0.3));
-      types.tank = Math.max(0, Math.round(count * 0.2));
-      types.thrower = 0;
+  const available = ENEMY_DEFS.filter((d) => worldIndex >= d.minWorld);
+  const weights = {};
+  let totalWeight = 0;
+  for (const d of available) {
+    let weight;
+    if (d.minWorld === 0) {
+      weight = bias && bias[d.id] !== undefined ? bias[d.id] : d.weight;
     } else {
-      types.normal = Math.max(1, Math.round(count * bias.normal));
-      types.fast = Math.round(count * bias.fast);
-      types.tank = Math.round(count * bias.tank);
-      types.thrower = Math.round(count * bias.thrower);
-      if (types.normal + types.fast + types.tank + types.thrower < count) {
-        types.normal += count - (types.normal + types.fast + types.tank + types.thrower);
-      }
+      weight = d.weight * (1 + Math.max(0, worldIndex - d.minWorld) * 0.01);
     }
+    weights[d.id] = weight;
+    totalWeight += weight;
+  }
+  for (let w = 1; w <= 5; w++) {
+    const base = 4 + w * 2 + Math.min(worldIndex * 2, 26) + Math.floor(worldIndex / 12);
+    const isBoss = w === 5;
+    const count = isBoss ? Math.max(1, Math.round(base * 0.4)) : base;
+    const rng = mulberry32(worldIndex * 7919 + w * 131 + 17);
+    const ids = available.map((d) => d.id);
+    const raw = {};
+    const counts = {};
+    let assigned = 0;
+    for (const id of ids) {
+      raw[id] = count * (weights[id] / totalWeight);
+      counts[id] = Math.floor(raw[id]);
+      assigned += counts[id];
+    }
+    const rem = ids.slice().sort((a, b) => (raw[b] - counts[b]) - (raw[a] - counts[a]) || (rng() - 0.5));
+    let left = count - assigned;
+    for (let i = 0; left > 0 && i < rem.length; i++, left--) counts[rem[i]] += 1;
+    const types = {};
+    for (const id of ids) if (counts[id] > 0) types[id] = counts[id];
     waves.push({
       index: w,
       isBoss,
       count,
       types,
-      spawnGap: Math.max(0.35, 0.9 - worldIndex * 0.05),
-      hpMult: 1 + worldIndex * 0.55 + (w - 1) * 0.15,
-      dmgMult: 1 + worldIndex * 0.4
+      spawnGap: Math.max(0.25, 0.9 - worldIndex * 0.022),
+      hpMult: 1 + worldIndex * 0.36 + (w - 1) * 0.1,
+      dmgMult: 1 + worldIndex * 0.22
     });
   }
   return waves;
@@ -88,17 +132,80 @@ const WORLD_DEFS = [
   }
 ];
 
-export const WORLDS = WORLD_DEFS.map((def, i) => ({
-  id: i,
-  name: def.name,
-  short: def.short,
-  accent: ['#d0bcff', '#a6e3a1', '#89b4fa', '#f9a825', '#f2b8b5', '#80cbc4', '#ce93d8', '#b0ff6b', '#ff8a65', '#e0e0ff'][i],
-  palette: def.palette,
-  worldLength: 1900 + i * 140,
-  enemyBias: def.bias,
-  waves: makeWaves(i, def.bias),
-  boss: { ...BOSSES[i], worldIndex: i }
-}));
+const BASE_ACCENTS = ['#d0bcff', '#a6e3a1', '#89b4fa', '#f9a825', '#f2b8b5', '#80cbc4', '#ce93d8', '#b0ff6b', '#ff8a65', '#e0e0ff'];
+
+const GEN_ADJ = ['Забытые', 'Кибер', 'Ледяные', 'Огненные', 'Проклятые', 'Кристальные', 'Затопленные', 'Лунные', 'Звёздные', 'Ядовитые', 'Грозовые', 'Ржавые', 'Неоновые', 'Тёмные', 'Зеркальные', 'Пыльные', 'Стеклянные', 'Кровавые', 'Механические', 'Древние'];
+const GEN_NOUN = ['Пещеры', 'Руины', 'Пустоши', 'Болота', 'Чертоги', 'Тоннели', 'Полисы', 'Острова', 'Шахты', 'Лабиринты', 'Башни', 'Врата', 'Колодцы', 'Купола', 'Провалы', 'Мосты', 'Пески', 'Джунгли', 'Горы', 'Окраины'];
+const BOSS_PREFIX = ['Лорд', 'Барон', 'Теневой', 'Кибер', 'Железный', 'Безумный', 'Древний', 'Космический', 'Проклятый', 'Кровавый', 'Ледяной', 'Огненный', 'Громовой', 'Ядовитый', 'Призрачный', 'Механический', 'Демонический', 'Королевский', 'Забытый', 'Фиолетовый'];
+const BOSS_SUFFIX = ['Хейта', 'Троллинга', 'Спама', 'Токсичности', 'Банхаммера', 'Дизлайка', 'Шитпоста', 'Флуда', 'Крипты', 'Доксинга', 'Мемов', 'Флейма', 'Агрессии', 'Зависти', 'Ненависти', 'Сарказма', 'Кибербуллинга', 'Провокации', 'Обиды', 'Печали'];
+
+const TOTAL_WORLDS = 90;
+
+const GENERATED_WORLDS = [];
+for (let i = 10; i < TOTAL_WORLDS; i++) {
+  const n = i - 10;
+  const hue = (i * 137.508 + 20) % 360;
+  const hue2 = (hue + 38) % 360;
+  const adj = GEN_ADJ[n % GEN_ADJ.length];
+  const noun = GEN_NOUN[(5 * Math.floor(n / 20) + 7 * (n % 20)) % GEN_NOUN.length];
+  const name = `${adj} ${noun}`;
+  const accent = hslToHex(hue, 72, 72);
+  const palette = {
+    bgA: hslToHex(hue, 30, 7),
+    bgB: hslToHex(hue, 34, 13),
+    sky1: hslToHex(hue2, 45, 20),
+    sky2: hslToHex(hue, 40, 8)
+  };
+  const bossName = `${BOSS_PREFIX[n % BOSS_PREFIX.length]} ${BOSS_SUFFIX[(7 * (n % 20) + Math.floor(n / 20)) % BOSS_SUFFIX.length]}`;
+  const ranged = i % 2 === 0 || i % 5 === 3;
+  const shield = i % 3 === 0;
+  const summon = i % 4 === 0 || i % 7 === 0;
+  GENERATED_WORLDS.push({
+    name,
+    short: `Мир ${i + 1}`,
+    accent,
+    palette,
+    boss: {
+      name: bossName,
+      hp: Math.round(60800 * Math.pow(1 + (i - 9) * 0.085, 1.5)),
+      damage: Math.round(141 * Math.pow(1 + (i - 9) * 0.035, 1.3)),
+      speed: 86 + (i % 12) * 5,
+      ranged,
+      shield,
+      summon,
+      color: accent,
+      generated: true
+    }
+  });
+}
+
+export const WORLDS = [
+  ...WORLD_DEFS.map((def, i) => ({
+    id: i,
+    name: def.name,
+    short: def.short,
+    accent: BASE_ACCENTS[i],
+    palette: def.palette,
+    worldLength: 1900 + i * 140,
+    enemyBias: def.bias,
+    waves: makeWaves(i, def.bias),
+    boss: { ...BOSSES[i], worldIndex: i, generated: false }
+  })),
+  ...GENERATED_WORLDS.map((def, k) => {
+    const i = 10 + k;
+    return {
+      id: i,
+      name: def.name,
+      short: def.short,
+      accent: def.accent,
+      palette: def.palette,
+      worldLength: 1900 + i * 140,
+      enemyBias: null,
+      waves: makeWaves(i, null),
+      boss: { ...def.boss, worldIndex: i }
+    };
+  })
+];
 
 export function getWorld(index) {
   return WORLDS[Math.max(0, Math.min(WORLDS.length - 1, index))];
@@ -106,5 +213,5 @@ export function getWorld(index) {
 
 export function worldUnlockCost(index) {
   if (index <= 0) return 0;
-  return Math.round(2000 * Math.pow(3.6, index - 1));
+  return Math.min(1000000, Math.round(800 * Math.pow(1.12, index - 1)));
 }
