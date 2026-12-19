@@ -3,19 +3,38 @@ export class AudioSynth {
     this.ctx = null;
     this.master = null;
     this.enabled = true;
+    this.bgm = null;
+    this.bgmStarted = false;
   }
 
   init() {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.startBgm();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) { this.enabled = false; return; }
+    if (!AC) { this.enabled = false; this.startBgm(); return; }
     this.ctx = new AC();
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.28;
     this.master.connect(this.ctx.destination);
+    this.startBgm();
+  }
+
+  startBgm() {
+    if (this.bgmStarted) return;
+    this.bgmStarted = true;
+    try {
+      this.bgm = new Audio('assets/cake-race.mp3');
+      this.bgm.loop = true;
+      this.bgm.volume = 0.35;
+      this.bgm.preload = 'auto';
+      const p = this.bgm.play();
+      if (p && p.catch) p.catch(() => { this.bgmStarted = false; });
+    } catch (e) {
+      this.bgmStarted = false;
+    }
   }
 
   now() {
