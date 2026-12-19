@@ -1,9 +1,11 @@
-const SAVE_KEY = 'kvasonya_save_v1';
+const ADMIN = typeof window !== 'undefined' && !!window.__HEJT_ADMIN__;
+const SAVE_KEY = ADMIN ? 'kvasonya_admin_save_v1' : 'kvasonya_save_v1';
+const ADMIN_COINS = 999999999;
 
 export function defaultState() {
   return {
     version: 1,
-    coins: 0,
+    coins: ADMIN ? ADMIN_COINS : 0,
     player: {
       level: 1,
       xp: 0,
@@ -56,7 +58,9 @@ export class SaveManager {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
-      return this.merge(defaultState(), parsed);
+      const merged = this.merge(defaultState(), parsed);
+      if (ADMIN) merged.coins = Math.max(merged.coins, ADMIN_COINS);
+      return merged;
     } catch (e) {
       console.warn('[save] load failed', e);
       return defaultState();

@@ -1,3 +1,6 @@
+const ADMIN = typeof window !== 'undefined' && !!window.__HEJT_ADMIN__;
+const MUSIC_KEY = ADMIN ? 'hejt_admin_music_off' : 'hejt_music_off';
+
 export class AudioSynth {
   constructor() {
     this.ctx = null;
@@ -6,7 +9,7 @@ export class AudioSynth {
     this.bgm = null;
     this.bgmStarted = false;
     this.musicOn = true;
-    try { this.musicOn = localStorage.getItem('hejt_music_off') !== '1'; } catch (e) {}
+    try { this.musicOn = localStorage.getItem(MUSIC_KEY) !== '1'; } catch (e) {}
   }
 
   init() {
@@ -52,7 +55,7 @@ export class AudioSynth {
 
   setMusic(on) {
     this.musicOn = !!on;
-    try { localStorage.setItem('hejt_music_off', this.musicOn ? '0' : '1'); } catch (e) {}
+    try { localStorage.setItem(MUSIC_KEY, this.musicOn ? '0' : '1'); } catch (e) {}
     if (this.musicOn) {
       this.startBgm();
     } else {

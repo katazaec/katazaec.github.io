@@ -1,4 +1,5 @@
-const LS_PREFIX = 'kvasonya_sprite_';
+const ADMIN = typeof window !== 'undefined' && !!window.__HEJT_ADMIN__;
+const LS_PREFIX = ADMIN ? 'kvasonya_admin_sprite_' : 'kvasonya_sprite_';
 const SIZE = 256;
 
 export const SPRITE_DEFS = {
