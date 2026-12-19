@@ -114,11 +114,13 @@ export class Companion {
         }
       }
     } else if (this.def.id === 'red_cat') {
+      this.rollTimer += dt;
       const enemies = this.game.aliveEnemyCount();
       const falling = this.game.hazardFalling();
-      if (this.state === 'normal' && (enemies > d.enemiesThreshold || falling)) {
+      if (this.state === 'normal' && this.rollTimer >= 5 && (enemies > d.enemiesThreshold || falling)) {
         this.state = 'debuff';
         this.debuffTimer = d.duration * (1 - this.reduction);
+        this.rollTimer = 0;
       }
     } else if (this.def.id === 'yosul') {
       if (this.state === 'normal') {
