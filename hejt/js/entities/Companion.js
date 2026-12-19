@@ -1,4 +1,4 @@
-import { companionStats } from '../config/companions.js';
+import { companionStats } from '../config/companions.js?v=20261218m3';
 
 export class Companion {
   constructor(game, def, level, index) {
@@ -105,21 +105,29 @@ export class Companion {
 
   updateSpecialDebuff(dt, d, player) {
     if (this.def.id === 'kozyavka') {
-      this.rollTimer += dt;
-      if (this.state === 'normal' && this.rollTimer >= d.interval) {
-        this.rollTimer = 0;
-        if (Math.random() < d.chance * (1 - this.reduction)) {
-          this.state = 'debuff';
-          this.debuffTimer = d.duration * (1 - this.reduction);
+      if (this.state === 'normal') {
+        this.rollTimer += dt;
+        if (this.rollTimer >= d.interval) {
+          this.rollTimer = 0;
+          if (Math.random() < d.chance * (1 - this.reduction)) {
+            this.state = 'debuff';
+            this.debuffTimer = d.duration * (1 - this.reduction);
+          }
         }
+      } else {
+        this.rollTimer = 0;
       }
     } else if (this.def.id === 'red_cat') {
-      this.rollTimer += dt;
-      const enemies = this.game.aliveEnemyCount();
-      const falling = this.game.hazardFalling();
-      if (this.state === 'normal' && this.rollTimer >= 5 && (enemies > d.enemiesThreshold || falling)) {
-        this.state = 'debuff';
-        this.debuffTimer = d.duration * (1 - this.reduction);
+      if (this.state === 'normal') {
+        this.rollTimer += dt;
+        const enemies = this.game.aliveEnemyCount();
+        const falling = this.game.hazardFalling();
+        if (this.rollTimer >= 5 && (enemies > d.enemiesThreshold || falling)) {
+          this.state = 'debuff';
+          this.debuffTimer = d.duration * (1 - this.reduction);
+          this.rollTimer = 0;
+        }
+      } else {
         this.rollTimer = 0;
       }
     } else if (this.def.id === 'yosul') {
