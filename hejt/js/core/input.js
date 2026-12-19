@@ -14,8 +14,6 @@ export class InputManager {
 
   _bindKeyboard() {
     window.addEventListener('keydown', (e) => {
-      const tg = e.target && e.target.tagName;
-      if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;
       this.keys[e.key.toLowerCase()] = true;
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) {
         e.preventDefault();

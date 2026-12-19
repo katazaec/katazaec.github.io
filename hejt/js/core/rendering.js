@@ -1,4 +1,4 @@
-import { WORLDS } from '../config/worlds.js?v=20261218h';
+import { WORLDS } from '../config/worlds.js?v=20261218i';
 
 function hash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;

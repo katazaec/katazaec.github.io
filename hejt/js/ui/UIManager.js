@@ -1,8 +1,8 @@
-import { UPGRADES, POTIONS } from '../config/shop.js?v=20261218h';
-import { COMPANIONS, companionLevelCost, companionStats } from '../config/companions.js?v=20261218h';
-import { WEAPONS } from '../config/weapons.js?v=20261218h';
-import { WORLDS, worldUnlockCost } from '../config/worlds.js?v=20261218h';
-import { SPRITE_KEYS, SPRITE_DEFS } from '../core/assets.js?v=20261218h';
+import { UPGRADES, POTIONS } from '../config/shop.js?v=20261218i';
+import { COMPANIONS, companionLevelCost, companionStats } from '../config/companions.js?v=20261218i';
+import { WEAPONS } from '../config/weapons.js?v=20261218i';
+import { WORLDS, worldUnlockCost } from '../config/worlds.js?v=20261218i';
+import { SPRITE_KEYS, SPRITE_DEFS } from '../core/assets.js?v=20261218i';
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,7 +16,6 @@ export class UIManager {
       map: $('scr-map'),
       weapons: $('scr-weapons'),
       customize: $('scr-customize'),
-      garage: $('scr-garage'),
       pause: $('scr-pause'),
       victory: $('scr-victory'),
       defeat: $('scr-defeat')
@@ -33,13 +32,11 @@ export class UIManager {
     $('menu-weapons').addEventListener('click', () => g.openWeapons());
     $('menu-customize').addEventListener('click', () => g.openCustomize());
     $('menu-map').addEventListener('click', () => g.openMap());
-    $('menu-garage').addEventListener('click', () => g.openGarage());
 
     $('shop-back').addEventListener('click', () => g.backToMenu());
     $('map-back').addEventListener('click', () => g.backToMenu());
     $('weapons-back').addEventListener('click', () => g.backToMenu());
     $('customize-back').addEventListener('click', () => g.backToMenu());
-    $('garage-back').addEventListener('click', () => g.backToMenu());
 
     $('btn-pause').addEventListener('click', () => g.pause());
     $('pause-resume').addEventListener('click', () => g.resume());
