@@ -462,7 +462,7 @@ class Game {
     }
   }
 
-  get hazardFalling() { return this.hazards.anyFalling; }
+  hazardFalling() { return this.hazards.anyFalling; }
 
   tryIntercept(x, y, radius) { return this.hazards.tryIntercept(x, y, radius); }
 
