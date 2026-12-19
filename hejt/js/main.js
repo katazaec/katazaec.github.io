@@ -1,17 +1,17 @@
-import { AssetLoader } from './core/assets.js?v=20261218j';
-import { AudioSynth } from './core/audio.js?v=20261218j';
-import { InputManager } from './core/input.js?v=20261218j';
-import { SaveManager } from './core/storage.js?v=20261218j';
-import { Player } from './entities/Player.js?v=20261218j';
-import { Companion } from './entities/Companion.js?v=20261218j';
-import { Enemy } from './entities/Enemy.js?v=20261218j';
-import { HazardManager } from './entities/Hazards.js?v=20261218j';
-import { UIManager } from './ui/UIManager.js?v=20261218j';
-import { WORLDS, worldUnlockCost } from './config/worlds.js?v=20261218j';
-import { getWeapon, WEAPONS } from './config/weapons.js?v=20261218j';
-import { getUpgrade, getPotion, POTIONS } from './config/shop.js?v=20261218j';
-import { COMPANIONS, getCompanion, companionLevelCost } from './config/companions.js?v=20261218j';
-import { drawWorldBg, drawMenuBg, drawCoin, drawProjectile, drawEffects, drawVignette } from './core/rendering.js?v=20261218j';
+import { AssetLoader } from './core/assets.js?v=20261218k';
+import { AudioSynth } from './core/audio.js?v=20261218k';
+import { InputManager } from './core/input.js?v=20261218k';
+import { SaveManager } from './core/storage.js?v=20261218k';
+import { Player } from './entities/Player.js?v=20261218k';
+import { Companion } from './entities/Companion.js?v=20261218k';
+import { Enemy } from './entities/Enemy.js?v=20261218k';
+import { HazardManager } from './entities/Hazards.js?v=20261218k';
+import { UIManager } from './ui/UIManager.js?v=20261218k';
+import { WORLDS, worldUnlockCost } from './config/worlds.js?v=20261218k';
+import { getWeapon, WEAPONS } from './config/weapons.js?v=20261218k';
+import { getUpgrade, getPotion, POTIONS } from './config/shop.js?v=20261218k';
+import { COMPANIONS, getCompanion, companionLevelCost } from './config/companions.js?v=20261218k';
+import { drawWorldBg, drawMenuBg, drawCoin, drawProjectile, drawEffects, drawVignette } from './core/rendering.js?v=20261218k';
 
 let ENTITY_ID = 1;
 

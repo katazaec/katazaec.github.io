@@ -1,8 +1,8 @@
-import { UPGRADES, POTIONS } from '../config/shop.js?v=20261218j';
-import { COMPANIONS, companionLevelCost, companionStats } from '../config/companions.js?v=20261218j';
-import { WEAPONS } from '../config/weapons.js?v=20261218j';
-import { WORLDS, worldUnlockCost } from '../config/worlds.js?v=20261218j';
-import { SPRITE_KEYS, SPRITE_DEFS } from '../core/assets.js?v=20261218j';
+import { UPGRADES, POTIONS } from '../config/shop.js?v=20261218k';
+import { COMPANIONS, companionLevelCost, companionStats } from '../config/companions.js?v=20261218k';
+import { WEAPONS } from '../config/weapons.js?v=20261218k';
+import { WORLDS, worldUnlockCost } from '../config/worlds.js?v=20261218k';
+import { SPRITE_KEYS, SPRITE_DEFS } from '../core/assets.js?v=20261218k';
 
 const $ = (id) => document.getElementById(id);
 

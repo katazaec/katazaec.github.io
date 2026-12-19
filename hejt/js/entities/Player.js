@@ -155,21 +155,36 @@ export class Player {
     } else {
       this.game.audio.play('shoot');
       const p = weapon.projectile || { speed: 700, size: 6, color: '#fff' };
-      const muzzle = this.x + this.facing * 22;
       const shots = p.spread || 1;
+      const muzzleY = this.y - 30;
+      let target = null;
+      let bestD = 1e9;
+      for (const e of this.game.enemies) {
+        if (!e || e.dead) continue;
+        const ex = e.x;
+        const ey = e.y - 34 * (e.scale || 1);
+        const d = Math.hypot(ex - this.x, ey - muzzleY);
+        if (d <= 1100 && d < bestD) { bestD = d; target = { x: ex, y: ey }; }
+      }
+      if (target) this.facing = target.x >= this.x ? 1 : -1;
+      const muzzle = this.x + this.facing * 22;
+      const baseAng = target ? Math.atan2(target.y - muzzleY, target.x - muzzle) : (this.facing > 0 ? 0 : Math.PI);
+      const fan = shots > 1 ? (target ? 0.11 : 0) : 0;
       for (let i = 0; i < shots; i++) {
-        const spreadY = shots > 1 ? (i - (shots - 1) / 2) * 40 : 0;
+        const off = i - (shots - 1) / 2;
+        const ang = baseAng + off * fan;
+        const fallbackVy = shots > 1 && !target ? off * 40 : 0;
         this.game.spawnProjectile({
           x: muzzle,
-          y: this.y - 30,
-          vx: this.facing * p.speed,
+          y: muzzleY,
+          vx: Math.cos(ang) * p.speed,
           damage: dmg,
           size: p.size,
           color: p.color,
           pierce: p.pierce || 0,
           explode: p.explode || 0,
           life: p.life || 2.2,
-          vy: spreadY
+          vy: Math.sin(ang) * p.speed + fallbackVy
         });
       }
     }
