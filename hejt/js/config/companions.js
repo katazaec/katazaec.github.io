@@ -84,6 +84,20 @@ export const COMPANIONS = [
     }
   },
   {
+    id: 'neversin',
+    name: 'Неверсин',
+    sprite: 'неверсин',
+    cost: 20000,
+    role: 'Тяжёлая бита: жёстко бьёт, но слабее Киви Катазайца',
+    color: '#9e9e9e',
+    damage: (lvl) => Math.round(LERP(110, 2400, t(lvl))),
+    maxHp: (lvl) => Math.round(LERP(90, 1800, t(lvl))),
+    speed: 165,
+    attackRange: 78,
+    attackCooldown: 1.1,
+    debuff: {}
+  },
+  {
     id: 'kiwi',
     name: 'Киви Катазаец',
     sprite: 'киви катазаец',

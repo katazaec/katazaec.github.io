@@ -1,4 +1,4 @@
-import { companionStats } from '../config/companions.js?v=20261218k';
+import { companionStats } from '../config/companions.js?v=20261218l';
 
 export class Companion {
   constructor(game, def, level, index) {
@@ -21,6 +21,7 @@ export class Companion {
     this.kiwiTimer = this.stats.debuff.activeTime || 12;
     this.animTime = 0;
     this.walkPhase = 0;
+    this.swing = 0;
   }
 
   get reduction() {
@@ -35,6 +36,7 @@ export class Companion {
   update(dt) {
     this.animTime += dt;
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.swing = Math.max(0, this.swing - dt);
     if (this.koTimer > 0) { this.koTimer -= dt; return; }
 
     const player = this.game.player;
@@ -59,7 +61,7 @@ export class Companion {
     let targetX = player.x - player.facing * (70 + this.index * 45);
     let targetY = player.y + (this.index % 2 === 0 ? -18 : 18);
 
-    if (this.def.id === 'yosul' && this.state === 'normal') {
+    if ((this.def.id === 'yosul' || this.def.id === 'neversin') && this.state === 'normal') {
       const enemy = this.game.nearestEnemy(player.x + player.facing * 120, player.y, 400);
       if (enemy) { targetX = enemy.x; targetY = enemy.y; }
     }
@@ -181,6 +183,11 @@ export class Companion {
       this.game.audio.play('hit');
       this.game.spawnSmallHit(enemy.x, enemy.y, crit ? '#ffe082' : this.def.color);
       this.hp = Math.min(this.stats.maxHp, this.hp + dmg * (this.stats.debuff.lifesteal || 0));
+    } else if (this.def.id === 'neversin') {
+      this.swing = 0.22;
+      this.game.audio.play('hit_heavy');
+      this.game.damageEnemy(enemy, this.stats.damage, { knockback: 180, stun: 0.3 });
+      this.game.spawnSmallHit(enemy.x, enemy.y, this.def.color);
     } else if (this.def.id === 'kiwi') {
       const isBoss = enemy.isBoss;
       this.game.audio.play('hit_heavy');
@@ -219,6 +226,35 @@ export class Companion {
     const bob = this.state === 'normal' ? Math.sin(this.walkPhase) * 2 * scale : 0;
     ctx.drawImage(sprite, -w / 2, -h + bob, w, h);
     ctx.restore();
+
+    if (this.swing > 0 && this.def.id === 'neversin') {
+      const prog = 1 - this.swing / 0.22;
+      ctx.save();
+      ctx.translate(sx + this.facing * 24 * scale, this.y - 38 * scale);
+      ctx.rotate((-0.9 + prog * 1.8) * this.facing);
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = '#a1887f';
+      ctx.lineWidth = 7 * scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(34 * scale, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#8d6e63';
+      ctx.beginPath();
+      ctx.arc(34 * scale, 0, 9 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = 0.45 * (this.swing / 0.22);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5 * scale;
+      ctx.beginPath();
+      if (this.facing > 0) ctx.arc(sx + 22 * scale, this.y - 38 * scale, 40 * scale, -0.6, 0.6);
+      else ctx.arc(sx - 22 * scale, this.y - 38 * scale, 40 * scale, Math.PI - 0.6, Math.PI + 0.6);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     this.drawStatus(ctx, sx, this.y - h - 6 * scale, scale);
     this.drawHp(ctx, sx, this.y - h - 30 * scale, w);

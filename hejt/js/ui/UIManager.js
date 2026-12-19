@@ -1,8 +1,8 @@
-import { UPGRADES, POTIONS } from '../config/shop.js?v=20261218k';
-import { COMPANIONS, companionLevelCost, companionStats } from '../config/companions.js?v=20261218k';
-import { WEAPONS } from '../config/weapons.js?v=20261218k';
-import { WORLDS, worldUnlockCost } from '../config/worlds.js?v=20261218k';
-import { SPRITE_KEYS, SPRITE_DEFS } from '../core/assets.js?v=20261218k';
+import { UPGRADES, POTIONS } from '../config/shop.js?v=20261218l';
+import { COMPANIONS, companionLevelCost, companionStats } from '../config/companions.js?v=20261218l';
+import { WEAPONS } from '../config/weapons.js?v=20261218l';
+import { WORLDS, worldUnlockCost } from '../config/worlds.js?v=20261218l';
+import { SPRITE_KEYS, SPRITE_DEFS } from '../core/assets.js?v=20261218l';
 
 const $ = (id) => document.getElementById(id);
 
@@ -210,7 +210,7 @@ export class UIManager {
           <div class="card-body">
             <div class="card-title">${c.name} ${st.owned ? `<span class="lvl">Ур. ${st.level}/25</span>` : '<span class="lvl">не куплен</span>'}</div>
             <div class="card-desc">${c.role}</div>
-            <div class="card-value" style="color:${c.color}">${c.debuff && c.debuff.label ? 'Дебафф: ' + c.debuff.label : 'Мяв: оглушение ' + Math.round(companionStats(c, st.level).meowStun * 10) / 10 + 'с'}</div>
+            <div class="card-value" style="color:${c.color}">${c.debuff && c.debuff.label ? 'Дебафф: ' + c.debuff.label : (companionStats(c, st.level).meowStun ? 'Мяв: оглушение ' + Math.round(companionStats(c, st.level).meowStun * 10) / 10 + 'с' : 'Урон: ' + companionStats(c, st.level).damage)}</div>
           </div>
           ${btn}
         </div>`);

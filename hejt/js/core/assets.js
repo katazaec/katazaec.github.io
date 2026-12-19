@@ -8,7 +8,8 @@ export const SPRITE_DEFS = {
   'рыжий кот': { file: 'assets/рыжий кот который напуган.png', fallback: ['assets/рыжий кот.png', 'assets/рыжий кот который напуган.png'], color: '#ff8a65', kind: 'cat' },
   'крутой удивленный кот': { file: 'assets/крутой удивленный кот.png', fallback: ['assets/крутой удивленный кот.png'], color: '#89b4fa', kind: 'cat' },
   'йосул': { file: 'assets/йосул.png', fallback: ['assets/йосул.png'], color: '#f38ba8', kind: 'knife' },
-  'киви катазаец': { file: 'assets/киви катазаец.png', fallback: ['assets/киви катазаец.png'], color: '#b0ff6b', kind: 'kiwi' }
+  'киви катазаец': { file: 'assets/киви катазаец.png', fallback: ['assets/киви катазаец.png'], color: '#b0ff6b', kind: 'kiwi' },
+  'неверсин': { file: 'assets/неверсин.png', fallback: ['assets/неверсин.png'], color: '#9e9e9e', kind: 'cat' }
 };
 
 export const SPRITE_KEYS = Object.keys(SPRITE_DEFS);

@@ -28,6 +28,7 @@ export function defaultState() {
       red_cat: { owned: false, level: 1 },
       cool_cat: { owned: false, level: 1 },
       yosul: { owned: false, level: 1 },
+      neversin: { owned: false, level: 1 },
       kiwi: { owned: false, level: 1 }
     },
     worldsUnlocked: 1
