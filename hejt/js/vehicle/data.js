@@ -32,40 +32,40 @@ export const SIZES = [
 ];
 
 const BASE_CATS = [
-  { id: 'wood',        name: 'Дерево',      kind: 'frame',   icon: '🪵', w: 8,  hp: 40,  price: 14,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Лёгкая деревянная рама' },
-  { id: 'metal',       name: 'Металл',      kind: 'frame',   icon: '🔩', w: 12, hp: 90,  price: 26,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Крепкая металлическая рама' },
-  { id: 'reinforced',  name: 'Броня',       kind: 'frame',   icon: '🛡️', w: 16, hp: 150, price: 44,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Усиленная бронированная рама' },
-  { id: 'carbon',      name: 'Карбон',      kind: 'frame',   icon: '🪶', w: 5,  hp: 110, price: 70,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 2, desc: 'Лёгкая и прочная карбоновая рама' },
-  { id: 'stone',       name: 'Камень',      kind: 'frame',   icon: '🪨', w: 20, hp: 70,  price: 18,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Тяжёлая каменная рама' },
-  { id: 'ice',         name: 'Лёд',         kind: 'frame',   icon: '❄️', w: 7,  hp: 30,  price: 16,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Скользкая ледяная рама' },
+  { id: 'wood',        name: 'Дерево',      kind: 'frame',   w: 8,  hp: 40,  price: 14,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Лёгкая деревянная рама' },
+  { id: 'metal',       name: 'Металл',      kind: 'frame',   w: 12, hp: 90,  price: 26,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Крепкая металлическая рама' },
+  { id: 'reinforced',  name: 'Броня',       kind: 'frame',   w: 16, hp: 150, price: 44,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Усиленная бронированная рама' },
+  { id: 'carbon',      name: 'Карбон',      kind: 'frame',   w: 5,  hp: 110, price: 70,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 2, desc: 'Лёгкая и прочная карбоновая рама' },
+  { id: 'stone',       name: 'Камень',      kind: 'frame',   w: 20, hp: 70,  price: 18,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Тяжёлая каменная рама' },
+  { id: 'ice',         name: 'Лёд',         kind: 'frame',   w: 7,  hp: 30,  price: 16,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Скользкая ледяная рама' },
 
-  { id: 'wheels',      name: 'Колесо',      kind: 'wheel',   icon: '🛞', w: 6,  hp: 30,  price: 20,  power: 0,    thrust: 0,    lift: 0,    grip: 1.0, eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Простое колесо: сцепление с землёй' },
-  { id: 'tracks',      name: 'Гусеница',    kind: 'wheel',   icon: '⛓️', w: 14, hp: 60,  price: 55,  power: 0,    thrust: 0,    lift: 0,    grip: 1.6, eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Гусеница: отличное сцепление' },
+  { id: 'wheels',      name: 'Колесо',      kind: 'wheel',   w: 6,  hp: 30,  price: 20,  power: 0,    thrust: 0,    lift: 0,    grip: 1.0, eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Простое колесо: сцепление с землёй' },
+  { id: 'tracks',      name: 'Гусеница',    kind: 'wheel',   w: 14, hp: 60,  price: 55,  power: 0,    thrust: 0,    lift: 0,    grip: 1.6, eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Гусеница: отличное сцепление' },
 
-  { id: 'engine',      name: 'Двигатель',   kind: 'engine',  icon: '⚙️', w: 10, hp: 35,  price: 40,  power: 1.0,  thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Крутит колёса' },
-  { id: 'motor',       name: 'Мотор',       kind: 'engine',  icon: '🔧', w: 8,  hp: 30,  price: 70,  power: 1.5,  thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Мощный мотор' },
-  { id: 'piston',      name: 'Поршень',     kind: 'engine',  icon: '🏗️', w: 7,  hp: 45,  price: 48,  power: 0.6,  thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Добавляет тягу колёсам' },
-  { id: 'gear',        name: 'Шестерня',    kind: 'engine',  icon: '⚙',  w: 4,  hp: 35,  price: 36,  power: 0.4,  thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Передаёт усилие' },
+  { id: 'engine',      name: 'Двигатель',   kind: 'engine',  w: 10, hp: 35,  price: 40,  power: 1.0,  thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Крутит колёса' },
+  { id: 'motor',       name: 'Мотор',       kind: 'engine',  w: 8,  hp: 30,  price: 70,  power: 1.5,  thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Мощный мотор' },
+  { id: 'piston',      name: 'Поршень',     kind: 'engine',  w: 7,  hp: 45,  price: 48,  power: 0.6,  thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Добавляет тягу колёсам' },
+  { id: 'gear',        name: 'Шестерня',    kind: 'engine',   w: 4,  hp: 35,  price: 36,  power: 0.4,  thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Передаёт усилие' },
 
-  { id: 'rocket',      name: 'Ракета',      kind: 'thruster',icon: '🚀', w: 5,  hp: 20,  price: 55,  power: 0,    thrust: 1.6,  lift: 0,    grip: 0,   eUse: 1, eStore: 0,   bounce: 0, tier: 1, desc: 'Тяга на ускорении, жрёт топливо' },
-  { id: 'propeller',   name: 'Пропеллер',   kind: 'thruster',icon: '🌀', w: 4,  hp: 22,  price: 45,  power: 0,    thrust: 0.55, lift: 0,    grip: 0,   eUse: 1, eStore: 0,   bounce: 0, tier: 1, desc: 'Постоянная тяга, тратит мало топлива' },
+  { id: 'rocket',      name: 'Ракета',      kind: 'thruster', w: 5,  hp: 20,  price: 55,  power: 0,    thrust: 1.6,  lift: 0,    grip: 0,   eUse: 1, eStore: 0,   bounce: 0, tier: 1, desc: 'Тяга на ускорении, жрёт топливо' },
+  { id: 'propeller',   name: 'Пропеллер',   kind: 'thruster', w: 4,  hp: 22,  price: 45,  power: 0,    thrust: 0.55, lift: 0,    grip: 0,   eUse: 1, eStore: 0,   bounce: 0, tier: 1, desc: 'Постоянная тяга, тратит мало топлива' },
 
-  { id: 'wings',       name: 'Крыло',       kind: 'aero',    icon: '🪽', w: 4,  hp: 25,  price: 35,  power: 0,    thrust: 0,    lift: 1.1,  grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Подъёмная сила на скорости' },
-  { id: 'balloon',     name: 'Шар',         kind: 'aero',    icon: '🎈', w: 2,  hp: 18,  price: 30,  power: 0,    thrust: 0,    lift: 1.4,  grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Поднимает машину вверх' },
-  { id: 'rotator',     name: 'Вращатель',   kind: 'aero',    icon: '🔄', w: 3,  hp: 25,  price: 42,  power: 0,    thrust: 0,    lift: 0.4,  grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Стабилизирует машину' },
+  { id: 'wings',       name: 'Крыло',       kind: 'aero',    w: 4,  hp: 25,  price: 35,  power: 0,    thrust: 0,    lift: 1.1,  grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Подъёмная сила на скорости' },
+  { id: 'balloon',     name: 'Шар',         kind: 'aero',    w: 2,  hp: 18,  price: 30,  power: 0,    thrust: 0,    lift: 1.4,  grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 0, desc: 'Поднимает машину вверх' },
+  { id: 'rotator',     name: 'Вращатель',   kind: 'aero',    w: 3,  hp: 25,  price: 42,  power: 0,    thrust: 0,    lift: 0.4,  grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Стабилизирует машину' },
 
-  { id: 'spring',      name: 'Пружина',     kind: 'susp',    icon: '🪀', w: 3,  hp: 30,  price: 28,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 1.2, tier: 0, desc: 'Мягко гасит удары' },
-  { id: 'suspension',  name: 'Подвеска',    kind: 'susp',    icon: '🛠️', w: 5,  hp: 40,  price: 32,  power: 0,    thrust: 0,    lift: 0,    grip: 0.6, eUse: 0, eStore: 0,   bounce: 0.6, tier: 0, desc: 'Улучшает сцепление и амортизацию' },
+  { id: 'spring',      name: 'Пружина',     kind: 'susp',    w: 3,  hp: 30,  price: 28,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 1.2, tier: 0, desc: 'Мягко гасит удары' },
+  { id: 'suspension',  name: 'Подвеска',    kind: 'susp',    w: 5,  hp: 40,  price: 32,  power: 0,    thrust: 0,    lift: 0,    grip: 0.6, eUse: 0, eStore: 0,   bounce: 0.6, tier: 0, desc: 'Улучшает сцепление и амортизацию' },
 
-  { id: 'fuel',        name: 'Бак',         kind: 'fuel',    icon: '⛽', w: 6,  hp: 35,  price: 24,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 1.0, bounce: 0, tier: 0, desc: 'Запас топлива' },
-  { id: 'battery',     name: 'Батарея',     kind: 'fuel',    icon: '🔋', w: 5,  hp: 28,  price: 50,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 1.6, bounce: 0, tier: 1, desc: 'Много энергии' },
-  { id: 'control',     name: 'Кабина',      kind: 'control', icon: '🎮', w: 9,  hp: 45,  price: 60,  power: 0.15, thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Управляемая кабина (не обязательна)' },
-  { id: 'experimental',name: 'Эксперимент', kind: 'special', icon: '🧪', w: 7,  hp: 55,  price: 110, power: 0.5,  thrust: 0.4,  lift: 0.4,  grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 2, desc: 'Универсальная чудо-деталь' },
-  { id: 'catparts',    name: 'Кошачья деталь', kind: 'special', icon: '🐱', w: 6, hp: 60, price: 90,  power: 0.2,  thrust: 0,    lift: 0.3,  grip: 0.2, eUse: 0, eStore: 0,   bounce: 0.3, tier: 2, desc: 'Секретная деталь кота' }
+  { id: 'fuel',        name: 'Бак',         kind: 'fuel',    w: 6,  hp: 35,  price: 24,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 1.0, bounce: 0, tier: 0, desc: 'Запас топлива' },
+  { id: 'battery',     name: 'Батарея',     kind: 'fuel',    w: 5,  hp: 28,  price: 50,  power: 0,    thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 1.6, bounce: 0, tier: 1, desc: 'Много энергии' },
+  { id: 'control',     name: 'Кабина',      kind: 'control', w: 9,  hp: 45,  price: 60,  power: 0.15, thrust: 0,    lift: 0,    grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 1, desc: 'Управляемая кабина (не обязательна)' },
+  { id: 'experimental',name: 'Эксперимент', kind: 'special', w: 7,  hp: 55,  price: 110, power: 0.5,  thrust: 0.4,  lift: 0.4,  grip: 0,   eUse: 0, eStore: 0,   bounce: 0, tier: 2, desc: 'Универсальная чудо-деталь' },
+  { id: 'catparts',    name: 'Кошачья деталь', kind: 'special', w: 6, hp: 60, price: 90,  power: 0.2,  thrust: 0,    lift: 0.3,  grip: 0.2, eUse: 0, eStore: 0,   bounce: 0.3, tier: 2, desc: 'Секретная деталь кота' }
 ];
 
 export const CATS = BASE_CATS.map((c) => ({
-  id: c.id, name: c.name, kind: c.kind, icon: c.icon, desc: c.desc
+  id: c.id, name: c.name, kind: c.kind, desc: c.desc
 }));
 
 export const PARTS = [];
@@ -99,7 +99,7 @@ BASE_CATS.forEach((base, ci) => {
         size: sz.name,
         name: base.name + ' · ' + mat.name + ' · ' + sz.name,
         shortName: base.name,
-        icon: base.icon,
+        icon: base.id,
         color: mat.color,
         rarity,
         rarityName: RARITIES[rarity].name,

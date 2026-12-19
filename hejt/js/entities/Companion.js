@@ -1,4 +1,4 @@
-import { companionStats } from '../config/companions.js?v=20261218g';
+import { companionStats } from '../config/companions.js?v=20261218h';
 
 export class Companion {
   constructor(game, def, level, index) {

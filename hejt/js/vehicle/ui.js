@@ -1,6 +1,7 @@
 /* Vehicle mode: Garage UI (build / shop / worlds / launch flow) */
-import { PartsDB, WorldDB, THEMES } from './data.js?v=20261218g';
-import { analyzeVehicle, startLaunch, CELL } from './sim.js?v=20261218g';
+import { PartsDB, WorldDB, THEMES } from './data.js?v=20261218h';
+import { analyzeVehicle, startLaunch, CELL, haterCount } from './sim.js?v=20261218h';
+import { partSVG, uiIcon, partOps, drawOps } from './icons.js?v=20261218h';
 
 const COLS = 8;
 const ROWS = 7;
@@ -36,7 +37,7 @@ export class GarageUI {
     this.sel = null;
     this.undoStack = [];
     this.redoStack = [];
-    this.shop = { q: '', cat: '', sort: 'price', limit: 24 };
+    this.shop = { q: '', cat: '', sort: 'price', own: '', limit: 24 };
     this.worldPage = -1;
     this.launch = null;
     this.curWorld = 0;
@@ -184,17 +185,17 @@ export class GarageUI {
     const v = this.cur();
     const own = g.owned.map((id) => PartsDB.get(id)).filter(Boolean);
     const opts = g.vehicles.map((x) => '<option value="' + esc(x.id) + '"' + (x.id === v.id ? ' selected' : '') + '>' + esc(x.name) + ' · ' + x.launches + '/5</option>').join('');
-    let pal = '<button class="gv-part' + (this.tool === 'select' ? ' sel' : '') + '" data-act="palette-select"><span class="pi">👆</span><span class="pn">Курсор</span><span class="ps">выбор / перенос</span></button>';
+    let pal = '<button class="gv-part' + (this.tool === 'select' ? ' sel' : '') + '" data-act="palette-select"><span class="pi">' + uiIcon('cursor', 22) + '</span><span class="pn">Курсор</span><span class="ps">выбор / перенос</span></button>';
     for (const d of own) {
-      pal += '<button class="gv-part' + (this.tool === 'place' && this.paletteId === d.id ? ' sel' : '') + '" data-act="palette-part" data-id="' + d.id + '"><span class="pi">' + d.icon + '</span><span class="pn">' + esc(d.shortName) + '</span><span class="ps">' + esc(d.material) + ' · ' + esc(d.size) + '</span></button>';
+      pal += '<button class="gv-part' + (this.tool === 'place' && this.paletteId === d.id ? ' sel' : '') + '" data-act="palette-part" data-id="' + d.id + '"><span class="pi">' + partSVG(d, 32) + '</span><span class="pn">' + esc(d.shortName) + '</span><span class="ps">' + esc(d.material) + ' · ' + esc(d.size) + '</span></button>';
     }
     body.innerHTML =
       '<div class="gv-veh-row">' +
         '<select id="gv-vehicle" class="gv-sel">' + opts + '</select>' +
-        '<button class="gv-icon-btn" data-act="veh-rename" title="Переименовать">✎</button>' +
-        '<button class="gv-icon-btn" data-act="veh-dup" title="Дублировать">⧉</button>' +
-        '<button class="gv-icon-btn danger" data-act="veh-del" title="Удалить"' + (g.vehicles.length <= 1 ? ' disabled' : '') + '>🗑</button>' +
-        '<button class="gv-icon-btn" data-act="veh-new" title="Новая машина">＋</button>' +
+        '<button class="gv-icon-btn" data-act="veh-rename" title="Переименовать">' + uiIcon('edit', 16) + '</button>' +
+        '<button class="gv-icon-btn" data-act="veh-dup" title="Дублировать">' + uiIcon('copy', 16) + '</button>' +
+        '<button class="gv-icon-btn danger" data-act="veh-del" title="Удалить"' + (g.vehicles.length <= 1 ? ' disabled' : '') + '>' + uiIcon('trash', 16) + '</button>' +
+        '<button class="gv-icon-btn" data-act="veh-new" title="Новая машина">' + uiIcon('plus', 16) + '</button>' +
       '</div>' +
       '<div class="gv-build-main">' +
         '<div class="gv-canvas-wrap"><canvas id="gv-grid"></canvas></div>' +
@@ -202,18 +203,18 @@ export class GarageUI {
           '<div class="gv-label">Детали (куплено: ' + own.length + ')</div>' +
           '<div class="gv-palette" id="gv-palette">' + pal + '</div>' +
           '<div class="gv-tools">' +
-            '<button class="gv-btn" data-act="tool-rotate">↻ Повернуть</button>' +
-            '<button class="gv-btn" data-act="tool-dup">⧉ Копия</button>' +
-            '<button class="gv-btn" data-act="tool-del">🗑 Удалить</button>' +
-            '<button class="gv-btn" data-act="undo">↶ Отменить</button>' +
-            '<button class="gv-btn" data-act="redo">↷ Вернуть</button>' +
+            '<button class="gv-btn" data-act="tool-rotate">' + uiIcon('rotate', 14) + ' Повернуть</button>' +
+            '<button class="gv-btn" data-act="tool-dup">' + uiIcon('copy', 14) + ' Копия</button>' +
+            '<button class="gv-btn" data-act="tool-del">' + uiIcon('trash', 14) + ' Удалить</button>' +
+            '<button class="gv-btn" data-act="undo">' + uiIcon('undo', 14) + ' Отменить</button>' +
+            '<button class="gv-btn" data-act="redo">' + uiIcon('redo', 14) + ' Вернуть</button>' +
           '</div>' +
           '<div class="gv-stats" id="gv-stats"></div>' +
           '<div class="gv-actions">' +
-            '<button class="gv-btn ok" id="gv-launch-btn" data-act="launch">🚀 Запуск</button>' +
-            '<button class="gv-btn" id="gv-repair-btn" data-act="repair">🔧 Починить</button>' +
+            '<button class="gv-btn ok" id="gv-launch-btn" data-act="launch">' + uiIcon('rocket', 14) + ' Запуск</button>' +
+            '<button class="gv-btn" id="gv-repair-btn" data-act="repair">' + uiIcon('wrench', 14) + ' Починить</button>' +
           '</div>' +
-          '<div class="gv-hint">Курсор: тапни деталь на сетке, чтобы выбрать, перетащи — чтобы подвинуть. Режим детали: тапай по клеткам, чтобы ставить. Колесо + двигатель = едет; ракеты и пропеллеры = тяга; шары и крылья = полёт.</div>' +
+          '<div class="gv-hint">Цель: разбей всех хейтеров на трассе и доедь до финиша. Курсор — выбор и перенос детали, режим детали — установка по клеткам. Колёса + двигатель = едет; ракеты и пропеллеры = тяга; шары и крылья = полёт. Чем выше скорость при ударе, тем сильнее урон хейтеру.</div>' +
         '</div>' +
       '</div>';
     scrollEl.scrollTop = scrollTop;
@@ -345,48 +346,13 @@ export class GarageUI {
       if (!d) continue;
       const cx = p.x * cw + cw / 2;
       const cy = p.y * cw + cw / 2;
-      const rot = ((p.rot || 0) % 4);
+      const rot = ((p.rot || 0) % 4) * Math.PI / 2;
       const selected = this.sel && this.sel.x === p.x && this.sel.y === p.y;
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(rot * Math.PI / 2);
-      const pw = (rot % 2 ? cw * 0.68 : cw * 0.84);
-      const ph = (rot % 2 ? cw * 0.84 : cw * 0.68);
       ctx.shadowColor = 'rgba(0,0,0,0.45)';
-      ctx.shadowBlur = cw * 0.12;
-      ctx.shadowOffsetY = cw * 0.05;
-      if (d.kind === 'wheel') {
-        ctx.fillStyle = '#17161d';
-        ctx.beginPath();
-        ctx.arc(0, 0, Math.min(pw, ph) * 0.48, 0, 6.283);
-        ctx.fill();
-        ctx.shadowColor = 'transparent';
-        ctx.strokeStyle = d.color;
-        ctx.lineWidth = cw * 0.08;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-        ctx.lineWidth = cw * 0.045;
-        for (let k = 0; k < 4; k++) {
-          ctx.rotate(Math.PI / 2);
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(cw * 0.26, 0); ctx.stroke();
-        }
-      } else {
-        ctx.fillStyle = d.color;
-        rr(ctx, -pw / 2, -ph / 2, pw, ph, cw * 0.14);
-        ctx.fill();
-        ctx.shadowColor = 'transparent';
-        ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-        ctx.lineWidth = Math.max(1, cw * 0.03);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.22)';
-        rr(ctx, -pw / 2 + cw * 0.04, -ph / 2 + cw * 0.04, pw - cw * 0.08, ph * 0.3, cw * 0.08);
-        ctx.fill();
-        ctx.rotate(rot * -Math.PI / 2);
-        ctx.font = Math.round(cw * 0.42) + 'px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(d.icon, 0, 1);
-      }
+      ctx.shadowBlur = cw * 0.1;
+      ctx.shadowOffsetY = cw * 0.04;
+      drawOps(ctx, partOps(d), cx, cy, cw * 0.88, rot);
       ctx.restore();
       if (selected) {
         ctx.save();
@@ -432,15 +398,15 @@ export class GarageUI {
     const v = this.cur();
     const g = this.ensure();
     const launch = document.getElementById('gv-launch-btn');
-    if (launch) launch.textContent = '🚀 Запуск · попыток ' + v.launches + '/' + v.maxLaunches;
+    if (launch) launch.innerHTML = uiIcon('rocket', 14) + ' Запуск · попыток ' + v.launches + '/' + v.maxLaunches;
     const rep = document.getElementById('gv-repair-btn');
     if (rep) {
       const cost = 150 + v.parts.length * 15;
       if (v.launches >= v.maxLaunches) {
-        rep.textContent = '🔧 Попыток: ' + v.launches + '/' + v.maxLaunches;
+        rep.innerHTML = uiIcon('wrench', 14) + ' Попыток: ' + v.launches + '/' + v.maxLaunches;
         rep.disabled = true;
       } else {
-        rep.textContent = '🔧 Починить · ' + cost + ' монет';
+        rep.innerHTML = uiIcon('wrench', 14) + ' Починить · ' + cost + ' монет';
         rep.disabled = this.game.save.coins < cost;
       }
     }
@@ -548,25 +514,42 @@ export class GarageUI {
   }
 
   /* ---------- SHOP TAB ---------- */
+  catIcon(catId) {
+    if (!this._catIcons) this._catIcons = {};
+    if (!this._catIcons[catId]) {
+      const d = PartsDB.get(catId + '_0_2') || PartsDB.get(catId + '_0_0');
+      this._catIcons[catId] = d ? partSVG(d, 20) : '';
+    }
+    return this._catIcons[catId];
+  }
+
   renderShop() {
     const body = document.getElementById('garage-body');
     if (!body) return;
     const s = this.shop;
-    const cats = '<option value="">Все категории</option>' + PartsDB.categories.map((c) => '<option value="' + c.id + '"' + (s.cat === c.id ? ' selected' : '') + '>' + c.icon + ' ' + esc(c.name) + '</option>').join('');
-    const sorts = [
-      ['price', 'Цена: дешевле'],
-      ['priceDesc', 'Цена: дороже'],
-      ['rarity', 'Редкость'],
-      ['power', 'Сила'],
-      ['weight', 'Вес'],
-      ['name', 'Название']
-    ].map((x) => '<option value="' + x[0] + '"' + (s.sort === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('');
+    let cats = '<button class="gv-pill' + (!s.cat ? ' active' : '') + '" data-act="shop-cat" data-cat="">Все детали</button>';
+    for (const c of PartsDB.categories) {
+      cats += '<button class="gv-pill' + (s.cat === c.id ? ' active' : '') + '" data-act="shop-cat" data-cat="' + c.id + '">' + this.catIcon(c.id) + '<span>' + esc(c.name) + '</span></button>';
+    }
+    const sorts = [['price', 'Цена ↑'], ['priceDesc', 'Цена ↓'], ['rarity', 'Редкость'], ['power', 'Сила'], ['weight', 'Вес'], ['name', 'А-Я']];
+    let sortHtml = '<span class="gv-row-label">Сортировка:</span>';
+    for (const item of sorts) {
+      sortHtml += '<button class="gv-pill small' + (s.sort === item[0] ? ' active' : '') + '" data-act="shop-sort" data-sort="' + item[0] + '">' + item[1] + '</button>';
+    }
+    const owns = [['', 'Все'], ['owned', 'Купленные'], ['missing', 'Не купленные']];
+    let ownHtml = '<span class="gv-row-label">Показывать:</span>';
+    for (const item of owns) {
+      ownHtml += '<button class="gv-pill small' + (s.own === item[0] ? ' active' : '') + '" data-act="shop-own" data-own="' + item[0] + '">' + item[1] + '</button>';
+    }
     body.innerHTML =
       '<div class="gv-shop-top">' +
-        '<input id="gv-search" class="gv-input" type="search" placeholder="Поиск детали..." value="' + esc(s.q) + '" autocomplete="off">' +
-        '<select id="gv-cat" class="gv-sel" style="flex:0 1 170px">' + cats + '</select>' +
-        '<select id="gv-sort" class="gv-sel" style="flex:0 1 150px">' + sorts + '</select>' +
+        '<div class="gv-search-wrap">' + uiIcon('search', 16) + '<input id="gv-search" class="gv-input" type="search" placeholder="Поиск по названию или категории..." value="' + esc(s.q) + '" autocomplete="off"></div>' +
       '</div>' +
+      '<div class="gv-label">Категории</div>' +
+      '<div class="gv-scroll-row" id="gv-cats">' + cats + '</div>' +
+      '<div class="gv-sort-row" id="gv-sorts">' + sortHtml + '</div>' +
+      '<div class="gv-sort-row" id="gv-owns">' + ownHtml + '</div>' +
+      '<div class="gv-countline">Найдено: <b id="gv-shop-count">0</b> · куплено деталей: ' + this.ensure().owned.length + ' из ' + PartsDB.parts.length + '</div>' +
       '<div class="gv-list" id="gv-shop-list"></div>';
     this.renderShopList();
   }
@@ -577,16 +560,17 @@ export class GarageUI {
     const g = this.ensure();
     const s = this.shop;
     const ownedSet = new Set(g.owned);
-    const all = PartsDB.filter({ q: s.q, cat: s.cat, sort: s.sort });
+    let all = PartsDB.filter({ q: s.q, cat: s.cat, sort: s.sort });
+    if (s.own === 'owned') all = all.filter((p) => ownedSet.has(p.id));
+    else if (s.own === 'missing') all = all.filter((p) => !ownedSet.has(p.id));
     const shown = all.slice(0, s.limit);
+    const coin = uiIcon('coin', 13);
     let html = '';
-    if (!shown.length) html = '<div class="gv-empty">Ничего не найдено. Попробуй другой запрос или категорию.</div>';
+    if (!shown.length) html = '<div class="gv-empty">Ничего не найдено. Попробуй другой запрос, категорию или фильтр.</div>';
     for (const p of shown) {
       const owned = ownedSet.has(p.id);
       const rar = PartsDB.rarities[p.rarity];
-      const stats = [];
-      stats.push('масса ' + p.weight);
-      stats.push('прочность ' + p.hp);
+      const stats = ['масса ' + p.weight, 'прочность ' + p.hp];
       if (p.power) stats.push('мощность ' + p.power.toFixed(2));
       if (p.thrust) stats.push('тяга ' + p.thrust.toFixed(2));
       if (p.lift) stats.push('подъём ' + p.lift.toFixed(2));
@@ -594,10 +578,10 @@ export class GarageUI {
       if (p.energyStore) stats.push('бак +' + Math.round(p.energyStore * 120));
       if (p.bounce) stats.push('амортизация ' + p.bounce.toFixed(2));
       const btn = owned
-        ? '<button class="gv-buy owned" disabled>Куплено</button>'
-        : '<button class="gv-buy" data-act="buy" data-id="' + p.id + '"' + (this.game.save.coins < p.price ? ' disabled' : '') + '>' + p.price + ' монет</button>';
+        ? '<button class="gv-buy owned" disabled>' + uiIcon('check', 13) + ' Куплено</button>'
+        : '<button class="gv-buy" data-act="buy" data-id="' + p.id + '"' + (this.game.save.coins < p.price ? ' disabled' : '') + '>' + coin + ' ' + p.price + '</button>';
       html += '<div class="gv-item">' +
-        '<div class="ico">' + p.icon + '</div>' +
+        '<div class="ico">' + partSVG(p, 46) + '</div>' +
         '<div class="info">' +
           '<div class="nm">' + esc(p.name) + '<span class="gv-rar" style="color:' + rar.color + ';border:1px solid ' + rar.color + '">' + rar.name + '</span></div>' +
           '<div class="sub">' + esc(p.catName) + ' · ' + stats.join(' · ') + '</div>' +
@@ -616,6 +600,14 @@ export class GarageUI {
     }
     const cnt = document.getElementById('gv-shop-count');
     if (cnt) cnt.textContent = all.length;
+    this.renderShopChips();
+  }
+
+  renderShopChips() {
+    const s = this.shop;
+    document.querySelectorAll('#gv-cats [data-act="shop-cat"]').forEach((b) => b.classList.toggle('active', (b.getAttribute('data-cat') || '') === s.cat));
+    document.querySelectorAll('#gv-sorts [data-act="shop-sort"]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-sort') === s.sort));
+    document.querySelectorAll('#gv-owns [data-act="shop-own"]').forEach((b) => b.classList.toggle('active', (b.getAttribute('data-own') || '') === s.own));
   }
 
   buyPart(id) {
@@ -624,25 +616,25 @@ export class GarageUI {
     const g = this.ensure();
     if (g.owned.includes(id)) return;
     if (this.game.save.coins < p.price) { this.toast('Не хватает монет'); return; }
-    this.confirmModal('Купить деталь?', '<b>' + p.icon + ' ' + esc(p.name) + '</b><br>' + esc(p.catName) + ' · ' + p.rarityName + '<br><br>Цена: <b>' + p.price + '</b> монет. Деталь появится в гараже и её можно ставить без ограничений.', [
-      { label: 'Отмена' },
-      {
-        label: 'Купить', primary: true, onClick: () => {
-          const gg = this.ensure();
-          if (gg.owned.includes(id)) return;
-          if (this.game.save.coins < p.price) { this.toast('Не хватает монет'); return; }
-          this.game.save.coins -= p.price;
-          gg.owned.push(id);
-          this.game.save.saveNow();
-          this.sfx('toast');
-          this.refreshCoins();
-          this.toast(p.name + ' куплена!');
-          const keep = document.activeElement;
-          this.renderShopList();
-          if (keep && keep.id === 'gv-search') keep.focus();
+    this.confirmModal('Купить деталь?',
+      '<div class="gv-buycard"><div class="gv-buycard-ico">' + partSVG(p, 56) + '</div><div><b>' + esc(p.name) + '</b><br>' + esc(p.catName) + ' · ' + p.rarityName + '<br><br>Цена: <b>' + p.price + '</b> монет.<br><span class="gv-dim">Деталь появится в гараже, ставить можно без ограничений.</span></div></div>',
+      [
+        { label: 'Отмена' },
+        {
+          label: 'Купить за ' + p.price, primary: true, onClick: () => {
+            const gg = this.ensure();
+            if (gg.owned.includes(id)) return;
+            if (this.game.save.coins < p.price) { this.toast('Не хватает монет'); return; }
+            this.game.save.coins -= p.price;
+            gg.owned.push(id);
+            this.game.save.saveNow();
+            this.sfx('toast');
+            this.refreshCoins();
+            this.toast(p.name + ' куплена!');
+            this.renderShopList();
+          }
         }
-      }
-    ]);
+      ]);
   }
 
   /* ---------- WORLDS TAB ---------- */
@@ -666,19 +658,19 @@ export class GarageUI {
       for (let l = 1; l <= 3; l++) {
         const done = WorldDB.levelDone(g, i, l);
         const dis = !unlocked || (l > 1 && !WorldDB.levelDone(g, i, l - 1));
-        lvls += '<button class="gv-lvl' + (done ? ' done' : '') + '" data-act="wlevel" data-w="' + i + '" data-l="' + l + '"' + (dis ? ' disabled' : '') + '>' + (done ? '✓ ' : '') + 'Ур. ' + l + '</button>';
+        lvls += '<button class="gv-lvl' + (done ? ' done' : '') + '" data-act="wlevel" data-w="' + i + '" data-l="' + l + '"' + (dis ? ' disabled' : '') + '>' + (done ? uiIcon('check', 12) + ' ' : '') + 'Ур. ' + l + '</button>';
       }
-      const curTag = cur ? ' <span style="color:var(--accent)">★ выбран</span>' : '';
+      const curTag = cur ? ' <span class="gv-cur-tag">' + uiIcon('star', 11) + ' выбран</span>' : '';
       rows += '<div class="gv-world' + (unlocked ? '' : ' locked') + '">' +
         '<div class="top">' +
-          '<div class="wn"><span class="gv-theme-dot" style="background:' + w.theme.accent + '"></span>' + esc(w.name) + '<small>' + esc(w.theme.name) + ' · сложность ' + w.difficulty + ' · награда ' + w.reward + '</small>' + curTag + '</div>' +
-          '<div class="wd">' + (unlocked ? (unlocked ? '' : '') : '🔒 Пройди предыдущий мир (ур. 1)') + '</div>' +
+          '<div class="wn"><span class="gv-theme-dot" style="background:' + w.theme.accent + '"></span>' + esc(w.name) + '<small>' + esc(w.theme.name) + ' · сложность ' + w.difficulty + ' · награда ' + w.reward + ' · хейтеров: ' + haterCount(w, 1) + '+</small>' + curTag + '</div>' +
+          '<div class="wd">' + (unlocked ? '' : '<span class="gv-lock">' + uiIcon('lock', 13) + ' Пройди предыдущий мир (ур. 1)</span>') + '</div>' +
         '</div>' +
         '<div class="gv-levels">' + lvls + '</div>' +
       '</div>';
     }
     body.innerHTML =
-      '<div class="gv-label">Миры (' + WorldDB.total + ') · открыто: ' + WorldDB.worlds.filter((w, i) => WorldDB.isUnlocked(g, i)).length + '</div>' +
+      '<div class="gv-label">Миры (' + WorldDB.total + ') · открыто: ' + WorldDB.worlds.filter((w, i) => WorldDB.isUnlocked(g, i)).length + ' · цель: разбей всех хейтеров и доедь до финиша</div>' +
       '<div class="gv-worlds">' + rows + '</div>' +
       '<div class="gv-pager">' +
         '<button class="gv-btn" data-act="wpage" data-dir="-1"' + (this.worldPage <= 0 ? ' disabled' : '') + '>‹ Назад</button>' +
@@ -776,6 +768,21 @@ export class GarageUI {
           }
         }
       ]);
+    } else if (act === 'shop-cat') {
+      this.shop.cat = b.getAttribute('data-cat') || '';
+      this.shop.limit = 24;
+      this.sfx('select');
+      this.renderShopList();
+    } else if (act === 'shop-sort') {
+      this.shop.sort = b.getAttribute('data-sort') || 'price';
+      this.shop.limit = 24;
+      this.sfx('select');
+      this.renderShopList();
+    } else if (act === 'shop-own') {
+      this.shop.own = b.getAttribute('data-own') || '';
+      this.shop.limit = 24;
+      this.sfx('select');
+      this.renderShopList();
     } else if (act === 'buy') {
       this.buyPart(b.getAttribute('data-id'));
     } else if (act === 'more') {
@@ -805,14 +812,6 @@ export class GarageUI {
       this.resetEditor();
       this.game.save.saveNow();
       this.renderBuild();
-    } else if (t.id === 'gv-cat') {
-      this.shop.cat = t.value;
-      this.shop.limit = 24;
-      this.renderShopList();
-    } else if (t.id === 'gv-sort') {
-      this.shop.sort = t.value;
-      this.shop.limit = 24;
-      this.renderShopList();
     }
   }
 

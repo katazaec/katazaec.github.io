@@ -1,18 +1,18 @@
-import { AssetLoader } from './core/assets.js?v=20261218g';
-import { AudioSynth } from './core/audio.js?v=20261218g';
-import { InputManager } from './core/input.js?v=20261218g';
-import { SaveManager } from './core/storage.js?v=20261218g';
-import { Player } from './entities/Player.js?v=20261218g';
-import { Companion } from './entities/Companion.js?v=20261218g';
-import { Enemy } from './entities/Enemy.js?v=20261218g';
-import { HazardManager } from './entities/Hazards.js?v=20261218g';
-import { UIManager } from './ui/UIManager.js?v=20261218g';
-import { WORLDS, worldUnlockCost } from './config/worlds.js?v=20261218g';
-import { getWeapon, WEAPONS } from './config/weapons.js?v=20261218g';
-import { getUpgrade, getPotion, POTIONS } from './config/shop.js?v=20261218g';
-import { COMPANIONS, getCompanion, companionLevelCost } from './config/companions.js?v=20261218g';
-import { drawWorldBg, drawMenuBg, drawCoin, drawProjectile, drawEffects, drawVignette } from './core/rendering.js?v=20261218g';
-import { GarageUI } from './vehicle/ui.js?v=20261218g';
+import { AssetLoader } from './core/assets.js?v=20261218h';
+import { AudioSynth } from './core/audio.js?v=20261218h';
+import { InputManager } from './core/input.js?v=20261218h';
+import { SaveManager } from './core/storage.js?v=20261218h';
+import { Player } from './entities/Player.js?v=20261218h';
+import { Companion } from './entities/Companion.js?v=20261218h';
+import { Enemy } from './entities/Enemy.js?v=20261218h';
+import { HazardManager } from './entities/Hazards.js?v=20261218h';
+import { UIManager } from './ui/UIManager.js?v=20261218h';
+import { WORLDS, worldUnlockCost } from './config/worlds.js?v=20261218h';
+import { getWeapon, WEAPONS } from './config/weapons.js?v=20261218h';
+import { getUpgrade, getPotion, POTIONS } from './config/shop.js?v=20261218h';
+import { COMPANIONS, getCompanion, companionLevelCost } from './config/companions.js?v=20261218h';
+import { drawWorldBg, drawMenuBg, drawCoin, drawProjectile, drawEffects, drawVignette } from './core/rendering.js?v=20261218h';
+import { GarageUI } from './vehicle/ui.js?v=20261218h';
 
 let ENTITY_ID = 1;
 
